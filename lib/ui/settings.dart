@@ -286,7 +286,7 @@ class SettingsScreen extends ConsumerWidget {
               icon: Icons.lock_outline_rounded,
               title: 'Private by design',
               subtitle: 'Everything stays on this phone. No account, no analytics. Only backup files you save '
-                  'yourself leave it. The only network request is the update check on GitHub.',
+                  'yourself leave it. The only network request is the check for app updates.',
               maxSubtitleLines: 4,
             ),
           ],

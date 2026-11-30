@@ -1,7 +1,7 @@
 name: clocked
 description: "Clocked: offline screen-time tracker for Android."
 publish_to: "none"
-version: 2.4.0+25
+version: 2.5.0+26
 
 environment:
   sdk: ^3.8.0
@@ -12,7 +12,7 @@ dependencies:
   basalt:
     git:
       url: https://github.com/muhammadahmad545-code/basalt-flutter.git
-      ref: v0.2.0
+      ref: v0.3.0
   flutter_riverpod: ^2.6.1
   sqflite: ^2.4.2
   path: ^1.9.1

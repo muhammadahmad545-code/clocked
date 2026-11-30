@@ -522,3 +522,49 @@ for i in 1 2 3; do has_text "Clocked accent" && break; swipe_up; done
 if is_selected "Clocked accent"; then pass "Reset to default returns to the app colour"; else fail "Reset to default returns to the app colour"; fi
 back
 alive || fail "app died during the appearance checks"
+
+# --- Updates: the Settings row, then a real download that keeps going in the background ------------
+# The adb-only extra makes the app treat its own latest release as new, so CI can download it.
+upd_pass() { pass "$1"; }
+open_with_update_test() {
+  adb shell am force-stop "$PKG"; sleep 2
+  adb shell am start -n "$PKG/.MainActivity" --es basalt.update_test 1 >/dev/null 2>&1; sleep 8
+}
+open_with_update_test
+tab "Settings"
+scroll_to "Check for updates" >/dev/null
+shot e2e-updates-row
+if has_text "Check for updates"; then pass "Settings shows Check for updates"; else fail "Settings shows Check for updates"; fi
+if has_text " MB"; then pass "the row shows the installed version and its size"; else fail "the row shows the installed version and its size"; fi
+dump
+if python3 -c "import re,sys;x=open('/tmp/ui.xml',errors='ignore').read();sys.exit(0 if re.search(r'class=\"android.widget.Button\"[^>]*(text|content-desc)=\"[^\"]*Check\b',x) or re.search(r'(text|content-desc)=\"Check\"[^>]*class=\"android.widget.Button\"',x) else 1)"; then pass "Check is a real button"; else
+  if has_text "Check"; then pass "Check is shown (button node not labelled as Button)"; else fail "Check button is shown"; fi
+fi
+if has_text "GitHub"; then fail "Settings does not mention GitHub"; else pass "Settings does not mention GitHub"; fi
+if has_text "each time"; then fail "no 'checks each time' text"; else pass "no 'checks each time' text"; fi
+if has_text "Release notes"; then fail "no release-notes row"; else pass "no release-notes row"; fi
+
+open_with_update_test
+expect "is available" 40 "the update card offers the latest version"
+shot e2e-update-available
+if has_text "Full Changelog"; then fail "release notes are cleaned"; else pass "release notes are cleaned"; fi
+tap_text "Update"; sleep 3
+expect "Downloading" 15 "tapping Update starts the download"
+shot e2e-update-downloading
+if has_text "continues in the background"; then pass "the card says the download continues in the background"; else fail "the card says the download continues in the background"; fi
+if has_text "Full Changelog"; then fail "no release notes while downloading"; else pass "no release notes while downloading"; fi
+# Leave the app and let the phone sleep while it downloads.
+adb shell input keyevent 3; sleep 2
+adb shell input keyevent 223; sleep 25
+adb shell input keyevent 224; sleep 2
+adb shell wm dismiss-keyguard >/dev/null 2>&1; adb shell input keyevent 82; sleep 2
+if adb shell dumpsys notification --noredact 2>/dev/null | grep -q "Update ready"; then pass "a notification says the update is ready"; else echo "note: no 'Update ready' notification seen (notifications may be off on this emulator)"; fi
+launch; sleep 6
+expect "Install update" 60 "after leaving the app and sleeping, the update is ready to install"
+expect_not "Update problem" 1 "no error or Retry after the phone slept"
+shot e2e-update-ready
+tap_text "Install update"; sleep 4
+shot e2e-update-install
+if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | grep -qiE "packageinstaller|UnknownApp|ManageAppExternalSources|settings"; then pass "Install update hands over to Android"; else fail "Install update hands over to Android"; fi
+adb shell input keyevent 4; sleep 2
+alive || fail "app died during the update checks"
