@@ -548,10 +548,19 @@ open_with_update_test
 expect "is available" 40 "the update card offers the latest version"
 shot e2e-update-available
 if has_text "Full Changelog"; then fail "release notes are cleaned"; else pass "release notes are cleaned"; fi
-tap_text "Update"; sleep 3
-expect "Downloading" 15 "tapping Update starts the download"
+tap_text "Update"; sleep 1
 shot e2e-update-downloading
-if has_text "continues in the background"; then pass "the card says the download continues in the background"; else fail "the card says the download continues in the background"; fi
+# On CI's fast network the download can finish within a second, so either state counts as started.
+if has_text "Downloading"; then
+  pass "tapping Update starts the download"
+  if has_text "continues in the background"; then pass "the card says the download continues in the background"; else fail "the card says the download continues in the background"; fi
+elif has_text "ready to install"; then
+  pass "tapping Update starts the download (already finished)"
+elif adb shell dumpsys notification --noredact 2>/dev/null | grep -q "Updating"; then
+  pass "tapping Update starts the download (progress in the notification shade)"
+else
+  fail "tapping Update starts the download"; shot fail-update-start
+fi
 if has_text "Full Changelog"; then fail "no release notes while downloading"; else pass "no release notes while downloading"; fi
 # Leave the app and let the phone sleep while it downloads.
 adb shell input keyevent 3; sleep 2
