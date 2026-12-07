@@ -14,7 +14,11 @@ class AppDb {
     final dir = await getDatabasesPath();
     final db = await openDatabase(
       p.join(dir, 'apppulse.db'),
-      version: 1,
+      version: 2,
+      onUpgrade: (db, from, to) async {
+        // 2.6: a separate weekend limit per app.
+        if (from < 2) await db.execute('ALTER TABLE limits ADD COLUMN weekend_minutes INTEGER');
+      },
       onCreate: (db, version) async {
         await db.execute(
           'CREATE TABLE sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, package TEXT NOT NULL, '
@@ -29,7 +33,7 @@ class AppDb {
         );
         await db.execute(
           'CREATE TABLE limits (package TEXT PRIMARY KEY, minutes INTEGER NOT NULL, '
-          'enabled INTEGER NOT NULL DEFAULT 1, created_ms INTEGER NOT NULL)',
+          'enabled INTEGER NOT NULL DEFAULT 1, created_ms INTEGER NOT NULL, weekend_minutes INTEGER)',
         );
         await db.execute(
           'CREATE TABLE focus (id INTEGER PRIMARY KEY AUTOINCREMENT, start_ms INTEGER NOT NULL, '
@@ -155,7 +159,7 @@ class AppDb {
       final now = DateTime.now().millisecondsSinceEpoch;
       for (var i = 0; i < limits.length; i++) {
         final l = limits[i];
-        batch.insert('limits', {'package': l.package, 'minutes': l.minutes, 'enabled': l.enabled ? 1 : 0, 'created_ms': now + i},
+        batch.insert('limits', {'package': l.package, 'minutes': l.minutes, 'enabled': l.enabled ? 1 : 0, 'created_ms': now + i, 'weekend_minutes': l.weekendMinutes},
             conflictAlgorithm: ConflictAlgorithm.ignore);
       }
       for (final f in focus) {
@@ -221,7 +225,12 @@ class AppDb {
     final rows = await _db.query('limits', orderBy: 'created_ms');
     return [
       for (final r in rows)
-        AppLimit(package: r['package']! as String, minutes: r['minutes']! as int, enabled: r['enabled'] == 1),
+        AppLimit(
+          package: r['package']! as String,
+          minutes: r['minutes']! as int,
+          enabled: r['enabled'] == 1,
+          weekendMinutes: r['weekend_minutes'] as int?,
+        ),
     ];
   }
 
@@ -233,11 +242,12 @@ class AppDb {
         'minutes': limit.minutes,
         'enabled': limit.enabled ? 1 : 0,
         'created_ms': DateTime.now().millisecondsSinceEpoch,
+        'weekend_minutes': limit.weekendMinutes,
       });
     } else {
       await _db.update(
         'limits',
-        {'minutes': limit.minutes, 'enabled': limit.enabled ? 1 : 0},
+        {'minutes': limit.minutes, 'enabled': limit.enabled ? 1 : 0, 'weekend_minutes': limit.weekendMinutes},
         where: 'package = ?',
         whereArgs: [limit.package],
       );

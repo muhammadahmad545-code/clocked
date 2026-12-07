@@ -253,7 +253,7 @@ tap_class EditText 0; sleep 1
 type_text "Settin"; sleep 2
 tap_text "Settings"; sleep 3
 scroll_top
-expect "Every day" 10 "adding the first app turns downtime on"
+expect "Every day, " 10 "adding the first app turns downtime on"
 expect_row "Settings" "Reminder during downtime" "app saved in the downtime list"
 shot e2e-20-downtime
 adb shell am force-stop "$PKG"; sleep 2
@@ -262,7 +262,7 @@ tab "Settings"
 scroll_top
 tap_text "Downtime"; sleep 3
 expect_row "Settings" "Reminder during downtime" "downtime app persists after restart"
-expect "Every day" 5 "downtime window persists after restart"
+expect "Every day, " 5 "downtime window persists after restart"
 back
 
 # 19. Weekly summary: on by default; the preview posts a notification.
@@ -290,22 +290,20 @@ card_switch_on() { dump; grep -o '<node [^>]*android.widget.Switch[^>]*>' /tmp/u
 if card_switch_on; then pass "card on top of the app turned on by tapping its row"; else fail "card on top of the app did not turn on"; fi
 alive || fail "app died turning on the card on top of the app"
 
-# 20. Lower the Settings limit to 5 minutes with the slider.
-set_slider_min() {
-  dump
-  local SEEK SEEK_L
-  SEEK=$(_find class SeekBar 0.5 0.5 first)
-  SEEK_L=$(_find class SeekBar 0.0 0.5 first)
-  if [ -n "$SEEK" ] && [ -n "$SEEK_L" ]; then
-    adb shell input swipe $SEEK ${SEEK_L%% *} ${SEEK##* } 600; sleep 1
-    adb shell input swipe ${SEEK_L%% *} ${SEEK##* } 0 ${SEEK##* } 300; sleep 1
-  else
-    fail "limit slider not found"
-  fi
+# 20. Lower the Settings limit to 5 minutes by typing the exact time.
+# The exact-time dialog has Hours then Minutes fields; ESC would close a Flutter dialog, so it is not used.
+set_exact_limit() {
+  tap_text "Tap to type an exact time"; sleep 2
+  if ! has_text "Hours"; then fail "exact time dialog opens"; return; fi
+  tap_class EditText 0; adb shell input keyevent 123; for i in 1 2 3; do adb shell input keyevent 67; done
+  type_text "$1"
+  tap_class EditText 1; adb shell input keyevent 123; for i in 1 2 3; do adb shell input keyevent 67; done
+  type_text "$2"
+  tap_text "Set"; sleep 2
 }
 tap_row "Settings" "of 45m"; sleep 3
 expect "Daily limit for Settings" 8 "limit sheet opens for an existing limit"
-set_slider_min
+set_exact_limit 0 5
 shot e2e-22-limit-5m
 tap_text "Save limit"; sleep 3
 expect_row "Settings" "of 5m" "limit lowered to 5 minutes"
@@ -351,7 +349,7 @@ type_text "$OTHER_NAME"; sleep 2
 hide_keyboard
 tap_text "$OTHER_NAME"; sleep 3
 expect "Daily limit for $OTHER_NAME" 8 "limit sheet opens for $OTHER_NAME"
-set_slider_min
+set_exact_limit 0 5
 tap_text "Save limit"; sleep 3
 expect_row "$OTHER_NAME" "of 5m" "5-minute limit added for $OTHER_NAME"
 scroll_top
@@ -577,3 +575,30 @@ shot e2e-update-install
 if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | grep -qiE "packageinstaller|UnknownApp|ManageAppExternalSources|settings"; then pass "Install update hands over to Android"; else fail "Install update hands over to Android"; fi
 adb shell input keyevent 4; sleep 2
 alive || fail "app died during the update checks"
+
+# --- 2.6: exact limit times, a weekend limit, downtime days and a custom focus length ---------
+launch; sleep 6
+tab "Settings"
+scroll_tap "App limits"; sleep 3
+tap_row "Settings" "of 5m"; sleep 3
+expect "Daily limit for Settings" 8 "limit sheet opens for the exact-time check"
+set_exact_limit 1 20
+expect "1h 20m" 5 "a typed time of 1 h 20 min shows in the limit sheet"
+tap_text "Different limit on weekends"; sleep 1
+expect "Saturday and Sunday" 5 "the weekend limit option opens"
+shot e2e-26-weekend-limit
+tap_text "Save limit"; sleep 3
+if has_text "weekday limit" || has_text "weekend limit"; then pass "the limit is saved with a separate weekend time"; else fail "the limit is saved with a separate weekend time"; fi
+shot e2e-27-limits-exact
+back
+scroll_tap "Downtime"; sleep 3
+scroll_tap "Weekdays"; sleep 2
+if is_selected "Mon" && ! is_selected "Sat"; then pass "downtime can be limited to weekdays"; else fail "downtime can be limited to weekdays"; fi
+shot e2e-28-downtime-days
+back
+scroll_tap "Focus mode"; sleep 3
+tap_text "Custom"; sleep 2
+if has_text "Hours"; then pass "focus length can be typed"; else fail "focus length can be typed"; fi
+tap_text "Cancel"; sleep 1
+back
+alive || fail "app died during the 2.6 checks"

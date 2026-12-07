@@ -8,6 +8,7 @@ import '../state.dart';
 import 'accuracy.dart';
 import 'backup.dart';
 import 'downtime.dart';
+import 'duration_input.dart';
 import 'focus.dart';
 import 'limits.dart';
 import 'reports.dart';
@@ -36,15 +37,26 @@ class SettingsScreen extends ConsumerWidget {
                   trailing: m == current ? Icon(Icons.check_rounded, color: ctx.basalt.accent) : null,
                   onTap: () => Navigator.pop(ctx, m),
                 ),
+              ListTile(
+                title: Text(options.contains(current) ? 'Custom time…' : 'Custom: ${fmtMinutes(current)} a day'),
+                trailing: options.contains(current) ? null : Icon(Icons.check_rounded, color: ctx.basalt.accent),
+                onTap: () => Navigator.pop(ctx, -1),
+              ),
               const SizedBox(height: Gap.sm),
             ],
           ),
         ),
       ),
     );
-    if (goal == null) return;
-    ref.read(prefsProvider).goalMinutes = goal;
-    ref.read(goalProvider.notifier).state = goal;
+    if (goal == null || !context.mounted) return;
+    var chosen = goal;
+    if (goal == -1) {
+      final v = await showDurationInput(context, title: 'Daily goal', initial: current > 0 ? current : 120, min: 1, max: 24 * 60 - 1);
+      if (v == null) return;
+      chosen = v;
+    }
+    ref.read(prefsProvider).goalMinutes = chosen;
+    ref.read(goalProvider.notifier).state = chosen;
   }
 
   @override
@@ -110,7 +122,7 @@ class SettingsScreen extends ConsumerWidget {
               title: 'Downtime',
               subtitle: !downtime.enabled
                   ? 'Off'
-                  : '${fmtWindow(context, downtime)} · ${downtime.apps.length} ${downtime.apps.length == 1 ? 'app' : 'apps'}',
+                  : '${downtime.daysLabel}, ${fmtWindow(context, downtime)} · ${downtime.apps.length} ${downtime.apps.length == 1 ? 'app' : 'apps'}',
               chevron: true,
               onTap: () => _push(context, const DowntimeScreen()),
             ),

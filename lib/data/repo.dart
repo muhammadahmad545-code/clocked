@@ -299,7 +299,7 @@ class UsageRepo {
     await native.syncLimits(
       [
         for (final l in limits.where((l) => l.enabled))
-          (package: l.package, name: infoFrom(apps, l.package).name, minutes: l.minutes),
+          (package: l.package, name: infoFrom(apps, l.package).name, minutes: l.minutes, weekendMinutes: l.weekendMinutes),
       ],
       overlay: prefs.limitOverlay,
     );

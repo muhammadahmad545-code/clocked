@@ -26,7 +26,16 @@ import androidx.work.WorkerParameters
 import org.json.JSONArray
 import java.util.concurrent.TimeUnit
 
-data class AppLimit(val pkg: String, val name: String, val minutes: Int)
+/** [minutes] applies every day, or Monday to Friday when [weekendMinutes] is set for Saturday and Sunday. */
+data class AppLimit(val pkg: String, val name: String, val minutes: Int, val weekendMinutes: Int? = null) {
+    fun minutesOn(now: Long): Int {
+        val w = weekendMinutes ?: return minutes
+        val c = java.util.Calendar.getInstance()
+        c.timeInMillis = now
+        val day = c.get(java.util.Calendar.DAY_OF_WEEK)
+        return if (day == java.util.Calendar.SATURDAY || day == java.util.Calendar.SUNDAY) w else minutes
+    }
+}
 
 /** Enabled limits mirrored from the Dart database, plus per-day "already told you" markers. */
 object LimitStore {
@@ -42,7 +51,8 @@ object LimitStore {
             val arr = JSONArray(raw)
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
-                AppLimit(o.getString("package"), o.optString("name", o.getString("package")), o.getInt("minutes"))
+                val w = o.optInt("weekendMinutes", 0)
+                AppLimit(o.getString("package"), o.optString("name", o.getString("package")), o.getInt("minutes"), if (w > 0) w else null)
             }.filter { it.minutes > 0 }
         } catch (_: Exception) {
             emptyList()
@@ -146,12 +156,13 @@ object LimitChecker {
         var next = Long.MAX_VALUE
         for (l in limits) {
             val used = today.totals[l.pkg] ?: 0L
-            val limitMs = l.minutes * 60_000L
+            val minutes = l.minutesOn(now)
+            val limitMs = minutes * 60_000L
             val remaining = limitMs - used
             val inFront = front == l.pkg
             val notifyId = 1000 + (l.pkg.hashCode() and 0xffff)
             // Markers carry the limit, so raising or lowering a limit today notifies again at the new one.
-            val mark = "$day:${l.minutes}"
+            val mark = "$day:$minutes"
             if (remaining <= 0) {
                 if (!LimitStore.marked(ctx, "reached_${l.pkg}", mark)) {
                     LimitStore.mark(ctx, "reached_${l.pkg}", mark)
@@ -163,11 +174,14 @@ object LimitChecker {
                             .setCategory(NotificationCompat.CATEGORY_REMINDER),
                     )
                 }
-                if (inFront && LimitStore.overlay(ctx)) {
+                // "Ignore today" on the card stops the card for this app until midnight (notifications already went out).
+                if (inFront && LimitStore.overlay(ctx) && !LimitStore.marked(ctx, "ignored_${l.pkg}", day)) {
                     val since = now - LimitStore.lastOverlay(ctx, l.pkg)
                     if (cameToFront || since >= OVERLAY_REPEAT) {
                         LimitStore.setLastOverlay(ctx, l.pkg, now)
-                        Overlay.show(ctx, "Time's up for ${l.name}", "You've used it for ${fmt(used)} today. Your limit is ${fmt(limitMs)}.")
+                        Overlay.show(ctx, "Time's up for ${l.name}", "You've used it for ${fmt(used)} today. Your limit is ${fmt(limitMs)}.") {
+                            LimitStore.mark(ctx, "ignored_${l.pkg}", day)
+                        }
                         next = minOf(next, OVERLAY_REPEAT)
                     } else {
                         next = minOf(next, OVERLAY_REPEAT - since)
@@ -208,7 +222,8 @@ object LimitChecker {
 
 /** Optional reminder card drawn over the app that reached its limit (needs "Display over other apps"). */
 object Overlay {
-    fun show(ctx: Context, title: String, body: String) {
+    /** [onIgnoreToday] runs when the person taps "Ignore today" (the card then stays away until midnight). */
+    fun show(ctx: Context, title: String, body: String, onIgnoreToday: (() -> Unit)? = null) {
         if (!Settings.canDrawOverlays(ctx)) return
         val app = ctx.applicationContext
         Handler(Looper.getMainLooper()).post {
@@ -270,6 +285,16 @@ object Overlay {
                     } catch (_: Exception) {
                     }
                 }
+                if (onIgnoreToday != null) {
+                    row.addView(action("Ignore today", 0xFFB4B8C0.toInt()) {
+                        remove(root)
+                        try {
+                            onIgnoreToday()
+                        } catch (_: Exception) {
+                        }
+                    })
+                }
+                // Dismiss hides the card for now; it comes back in 10 minutes or when the app is opened again.
                 row.addView(action("Dismiss", 0xFFB4B8C0.toInt()) { remove(root) })
                 row.addView(action("Go to home screen", 0xFF38BDF8.toInt()) {
                     remove(root)

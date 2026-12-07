@@ -7,6 +7,16 @@
 Offline screen-time tracker for Android, part of the Basalt app suite. Clocked reads Android's own usage
 records (UsageStatsManager), rebuilds every app session from them and keeps the history on the phone.
 
+## What's new in 2.6
+
+- **Any limit you want:** type an exact time (7 minutes, 1 h 20 min, anything from 1 minute to 23 h 59 min) or nudge it with −5, −1, +1, +5. Before, limits moved in 5-minute steps and stopped at 5 hours.
+- **A different limit on weekends:** for example 45 minutes on weekdays and 2 hours on Saturday and Sunday. Reminders and the card follow the right one each day.
+- **"Ignore today" on the card:** the card on top of an app that is past its limit can now be put away until midnight. Dismiss still hides it for 10 minutes.
+- **Downtime on chosen days:** every day, weekdays, weekends or any days you pick. A window that runs past midnight belongs to the day it starts.
+- **Custom focus length and daily goal:** type any length instead of choosing only from the presets. Focus sessions over an hour count down as h:mm:ss.
+- **Clearer wording:** the limit sheet only promises the 5-minute warning for limits of 10 minutes or more, the downtime help text describes how quickly reminders really arrive, report files are named clocked-…, and errors no longer show technical messages.
+- Messages at the bottom of the screen go away after a few seconds and can be swiped away left or right.
+
 ## What's new in 2.5
 
 - **Updates keep going in the background:** after you tap Update you can leave the app or let the phone sleep; the download continues (with progress in the notification shade) and the app shows **Install update** when you come back. A notification says when it is ready.

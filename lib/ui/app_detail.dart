@@ -83,7 +83,7 @@ class AppDetailScreen extends ConsumerWidget {
               children: [
                 Expanded(child: BStatTile(label: 'Today', value: fmtDuration(todayTotal))),
                 const SizedBox(width: Gap.sm),
-                Expanded(child: BStatTile(label: 'Average', value: fmtDuration(weekTotal ~/ 7), hint: 'per day')),
+                Expanded(child: BStatTile(label: 'Average', value: fmtDuration(weekTotal ~/ 7), hint: 'a day, last 7 days')),
                 const SizedBox(width: Gap.sm),
                 Expanded(child: BStatTile(label: '30 days', value: fmtDuration(monthTotal))),
               ],
@@ -103,10 +103,10 @@ class AppDetailScreen extends ConsumerWidget {
               children: [
                 BListRow(
                   icon: Icons.timer_outlined,
-                  title: limit == null ? 'Set a daily limit' : '${fmtMinutes(limit.minutes)} a day',
+                  title: limit == null ? 'Set a daily limit' : limitLabel(limit),
                   subtitle: limit == null
                       ? 'Get a reminder when you reach it'
-                      : '${fmtDuration(todayTotal)} used today${limit.enabled ? '' : ' · paused'}',
+                      : '${fmtDuration(todayTotal)} of ${fmtMinutes(limit.minutesOn(now))} used today${limit.enabled ? '' : ' · paused'}',
                   trailing: Text(limit == null ? 'Set' : 'Edit', style: BasaltType.label.copyWith(color: p.accent)),
                   onTap: () => showLimitSheet(context, ref, package: package, name: info.name, existing: limit),
                 ),

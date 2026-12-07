@@ -129,7 +129,9 @@ abstract final class ClockedBackup {
           'themeMode': d.settings.themeMode,
           'downtime': d.settings.downtime.toJson(),
         },
-        'limits': [for (final l in d.limits) {'package': l.package, 'minutes': l.minutes, 'enabled': l.enabled}],
+        'limits': [
+          for (final l in d.limits) {'package': l.package, 'minutes': l.minutes, 'enabled': l.enabled, if (l.weekendMinutes != null) 'weekendMinutes': l.weekendMinutes},
+        ],
         'apps': [
           for (final e in d.apps.entries) {'package': e.key, 'name': e.value.name, 'category': e.value.category, 'system': e.value.system},
         ],
@@ -179,7 +181,7 @@ abstract final class ClockedBackup {
       try {
         final d = Downtime.fromJson((s['downtime'] as Map).cast<String, Object?>());
         final ok = d.start >= 0 && d.start < 1440 && d.end >= 0 && d.end < 1440;
-        downtime = ok ? Downtime(enabled: d.enabled, start: d.start, end: d.end, apps: {for (final e in d.apps.entries) if (_package.hasMatch(e.key)) e.key: e.value}) : const Downtime();
+        downtime = ok ? Downtime(enabled: d.enabled, start: d.start, end: d.end, days: d.days, apps: {for (final e in d.apps.entries) if (_package.hasMatch(e.key)) e.key: e.value}) : const Downtime();
       } catch (_) {}
     }
     final settings = BackupSettings(
@@ -196,7 +198,8 @@ abstract final class ClockedBackup {
       final p = l['package'];
       final m = _int(l['minutes']);
       if (p is! String || !_package.hasMatch(p) || m == null || m < 1 || m > 24 * 60 || !seenLimits.add(p)) continue;
-      limits.add(AppLimit(package: p, minutes: m, enabled: l['enabled'] != false));
+      final w = _int(l['weekendMinutes']);
+      limits.add(AppLimit(package: p, minutes: m, enabled: l['enabled'] != false, weekendMinutes: w != null && w >= 1 && w <= 24 * 60 ? w : null));
     }
 
     final apps = <String, ({String name, int category, bool system})>{};

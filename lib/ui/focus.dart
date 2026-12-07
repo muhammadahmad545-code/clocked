@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/format.dart';
 import '../data/models.dart';
 import '../state.dart';
+import 'duration_input.dart';
 import 'widgets.dart';
 
 class FocusScreen extends ConsumerStatefulWidget {
@@ -155,12 +156,23 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('How long do you want to focus?', style: BasaltType.heading.copyWith(color: p.text)),
+          const SizedBox(height: Gap.xs),
+          Text('Ends at ${fmtTime(DateTime.now().add(Duration(minutes: _minutes)))}', style: BasaltType.caption.copyWith(color: p.textMuted)),
           const SizedBox(height: Gap.md),
           Wrap(
             spacing: Gap.sm,
             runSpacing: Gap.sm,
             children: [
               for (final m in presets) BChip(label: '$m min', selected: m == _minutes, onTap: () => setState(() => _minutes = m)),
+              BChip(
+                label: presets.contains(_minutes) ? 'Custom' : fmtMinutes(_minutes),
+                icon: Icons.edit_outlined,
+                selected: !presets.contains(_minutes),
+                onTap: () async {
+                  final v = await showDurationInput(context, title: 'Focus length', initial: _minutes, min: 1, max: 12 * 60);
+                  if (v != null && mounted) setState(() => _minutes = v);
+                },
+              ),
             ],
           ),
           const SizedBox(height: Gap.lg),
@@ -171,7 +183,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
             style: BasaltType.body.copyWith(color: p.textMuted, fontSize: 14),
           ),
           const SizedBox(height: Gap.lg),
-          BButton(label: 'Start focus', icon: Icons.play_arrow_rounded, expand: true, busy: _busy, onPressed: _start),
+          BButton(label: 'Start ${fmtMinutes(_minutes)} focus', icon: Icons.play_arrow_rounded, expand: true, busy: _busy, onPressed: _start),
         ],
       ),
     );
@@ -182,7 +194,8 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     final total = s.planned.inSeconds <= 0 ? 1 : s.planned.inSeconds;
     final left = s.plannedEnd.difference(now);
     final secs = left.isNegative ? 0 : left.inSeconds;
-    final mm = (secs ~/ 60).toString().padLeft(2, '0');
+    final hh = secs ~/ 3600;
+    final mm = ((secs % 3600) ~/ 60).toString().padLeft(2, '0');
     final ss = (secs % 60).toString().padLeft(2, '0');
     return BCard(
       padding: const EdgeInsets.all(Gap.xl),
@@ -195,7 +208,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('$mm:$ss', style: BasaltType.hero.copyWith(color: p.text, fontSize: 40)),
+                Text(hh > 0 ? '$hh:$mm:$ss' : '$mm:$ss', style: BasaltType.hero.copyWith(color: p.text, fontSize: hh > 0 ? 34 : 40)),
                 Text('left', style: BasaltType.caption.copyWith(color: p.textMuted)),
               ],
             ),

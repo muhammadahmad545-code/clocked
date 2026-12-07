@@ -107,10 +107,10 @@ class NativeApi {
   Future<void> openOverlaySettings() => _call<void>('openOverlaySettings');
 
   /// Mirrors enabled limits to the native background checker (and schedules or cancels it).
-  Future<void> syncLimits(List<({String package, String name, int minutes})> limits, {required bool overlay}) =>
+  Future<void> syncLimits(List<({String package, String name, int minutes, int? weekendMinutes})> limits, {required bool overlay}) =>
       _call<void>('syncLimits', {
         'limits': jsonEncode([
-          for (final l in limits) {'package': l.package, 'name': l.name, 'minutes': l.minutes},
+          for (final l in limits) {'package': l.package, 'name': l.name, 'minutes': l.minutes, if (l.weekendMinutes != null) 'weekendMinutes': l.weekendMinutes},
         ]),
         'overlay': overlay,
       });

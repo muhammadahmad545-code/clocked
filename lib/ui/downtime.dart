@@ -65,8 +65,7 @@ class DowntimeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.basalt;
     final d = ref.watch(downtimeProvider);
-    final minutesNow = TimeOfDay.now().hour * 60 + TimeOfDay.now().minute;
-    final inside = d.enabled && d.contains(minutesNow);
+    final inside = d.enabled && d.activeAt(DateTime.now());
     final names = d.apps.entries.toList()..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
 
     return Scaffold(
@@ -80,7 +79,7 @@ class DowntimeScreen extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, 96),
         children: [
           Text(
-            'Pick a daily window and the apps you want to stay away from then. If you open one of them during '
+            'Pick a time window, the days it applies to, and the apps you want to stay away from then. If you open one of them during '
             'downtime, Clocked sends a gentle "It\'s downtime" reminder, at most once every 10 minutes per app.',
             style: BasaltType.body.copyWith(color: p.textMuted),
           ),
@@ -94,7 +93,7 @@ class DowntimeScreen extends ConsumerWidget {
                     ? 'Off'
                     : d.apps.isEmpty
                         ? 'On. Add apps to get reminders'
-                        : 'Every day, ${fmtWindow(context, d)}${inside ? ' · now' : ''}',
+                        : '${d.daysLabel}, ${fmtWindow(context, d)}${inside ? ' · on now' : ''}',
                 trailing: Switch(value: d.enabled, onChanged: (v) => _save(context, ref, d.copyWith(enabled: v))),
               ),
               BListRow(
@@ -112,6 +111,48 @@ class DowntimeScreen extends ConsumerWidget {
                 onTap: () => _pickTime(context, ref, start: false),
               ),
             ],
+          ),
+          const BSectionTitle('Days'),
+          BCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: Gap.xs,
+                  runSpacing: Gap.xs,
+                  children: [
+                    for (final (day, label) in const [(1, 'Mon'), (2, 'Tue'), (3, 'Wed'), (4, 'Thu'), (5, 'Fri'), (6, 'Sat'), (7, 'Sun')])
+                      BChip(
+                        label: label,
+                        selected: d.days.contains(day),
+                        onTap: () {
+                          final next = {...d.days};
+                          if (!next.remove(day)) next.add(day);
+                          if (next.isEmpty) {
+                            BToast.show(context, 'Keep at least one day, or turn downtime off');
+                            return;
+                          }
+                          _save(context, ref, d.copyWith(days: next));
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Gap.sm),
+                Wrap(
+                  spacing: Gap.sm,
+                  children: [
+                    TextButton(onPressed: () => _save(context, ref, d.copyWith(days: Downtime.allDays)), child: const Text('Every day')),
+                    TextButton(onPressed: () => _save(context, ref, d.copyWith(days: {1, 2, 3, 4, 5})), child: const Text('Weekdays')),
+                    TextButton(onPressed: () => _save(context, ref, d.copyWith(days: {6, 7})), child: const Text('Weekends')),
+                  ],
+                ),
+                if (d.crossesMidnight)
+                  Text(
+                    'A window that runs past midnight belongs to the day it starts: Friday 11 PM – 7 AM also covers early Saturday.',
+                    style: BasaltType.caption.copyWith(color: context.basalt.textMuted),
+                  ),
+              ],
+            ),
           ),
           const BSectionTitle('Apps'),
           if (names.isEmpty)
@@ -146,9 +187,9 @@ class DowntimeScreen extends ConsumerWidget {
                 Text('Honest limits', style: BasaltType.heading.copyWith(color: p.text)),
                 const SizedBox(height: Gap.xs),
                 Text(
-                  'Nothing is blocked: the app opens as usual and you decide. Clocked checks which app is open every '
-                  '15 minutes, and every 10 minutes while a downtime app stays open, so a reminder can arrive a few '
-                  'minutes after you open it.',
+                  'Nothing is blocked: the app opens as usual and you decide. While downtime is on, Clocked notices '
+                  'within a few seconds when one of these apps opens (only while the screen is on), and reminds you '
+                  'again every 10 minutes while it stays open.',
                   style: BasaltType.body.copyWith(color: p.textMuted, fontSize: 14),
                 ),
               ],

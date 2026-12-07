@@ -59,7 +59,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       final (from, to) = _range.bounds(DateTime.now());
       final report = buildReport(title: _range.label, range: await repo.range(from, to), apps: await repo.appInfos());
       final dir = await getTemporaryDirectory();
-      final name = 'apppulse-${_range.name}-${dayKey(DateTime.now())}.$format';
+      final name = 'clocked-${_range.name}-${dayKey(DateTime.now())}.$format';
       final file = File('${dir.path}/$name');
       if (format == 'csv') {
         await file.writeAsString(reportCsv(report));
@@ -73,7 +73,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ),
       );
     } catch (e) {
-      if (mounted) BToast.show(context, 'Could not create the report: $e');
+      debugPrint('report failed: $e');
+      if (mounted) BToast.show(context, 'Could not create the report. Please try again.');
     } finally {
       if (mounted) setState(() => _busy = null);
     }

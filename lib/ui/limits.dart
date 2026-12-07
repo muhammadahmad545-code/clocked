@@ -6,9 +6,10 @@ import '../core/format.dart';
 import '../data/models.dart';
 import '../state.dart';
 import 'downtime.dart';
+import 'duration_input.dart';
 import 'widgets.dart';
 
-typedef _LimitChoice = ({int minutes, bool remove});
+typedef _LimitChoice = ({int minutes, int? weekend, bool remove});
 
 /// Bottom sheet to set, change or remove one app's daily limit.
 Future<void> showLimitSheet(BuildContext context, WidgetRef ref, {required String package, required String name, AppLimit? existing}) async {
@@ -16,7 +17,7 @@ Future<void> showLimitSheet(BuildContext context, WidgetRef ref, {required Strin
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _LimitSheet(name: name, initial: existing?.minutes ?? 30, exists: existing != null),
+    builder: (_) => _LimitSheet(name: name, initial: existing?.minutes ?? 30, weekend: existing?.weekendMinutes, exists: existing != null),
   );
   if (choice == null || !context.mounted) return;
   final repo = ref.read(repoProvider);
@@ -24,11 +25,18 @@ Future<void> showLimitSheet(BuildContext context, WidgetRef ref, {required Strin
     if (choice.remove) {
       await r.deleteLimit(package);
     } else {
-      await r.saveLimit(AppLimit(package: package, minutes: choice.minutes, enabled: existing?.enabled ?? true));
+      await r.saveLimit(AppLimit(package: package, minutes: choice.minutes, enabled: existing?.enabled ?? true, weekendMinutes: choice.weekend));
     }
   });
   if (!context.mounted) return;
-  BToast.show(context, choice.remove ? 'Limit removed' : 'Limit saved: ${fmtMinutes(choice.minutes)} a day');
+  BToast.show(
+    context,
+    choice.remove
+        ? 'Limit removed'
+        : choice.weekend == null
+            ? 'Limit saved: ${fmtMinutes(choice.minutes)} a day'
+            : 'Limit saved: ${fmtMinutes(choice.minutes)} on weekdays, ${fmtMinutes(choice.weekend!)} on weekends',
+  );
   if (!choice.remove && !await repo.native.notificationsEnabled()) {
     final granted = await repo.native.requestNotifications();
     if (!granted && context.mounted) {
@@ -37,11 +45,16 @@ Future<void> showLimitSheet(BuildContext context, WidgetRef ref, {required Strin
   }
 }
 
+/// "45m a day" or "45m weekdays · 2h weekends".
+String limitLabel(AppLimit l) =>
+    l.weekendMinutes == null ? '${fmtMinutes(l.minutes)} a day' : '${fmtMinutes(l.minutes)} weekdays · ${fmtMinutes(l.weekendMinutes!)} weekends';
+
 class _LimitSheet extends StatefulWidget {
-  const _LimitSheet({required this.name, required this.initial, required this.exists});
+  const _LimitSheet({required this.name, required this.initial, required this.weekend, required this.exists});
 
   final String name;
   final int initial;
+  final int? weekend;
   final bool exists;
 
   @override
@@ -50,31 +63,38 @@ class _LimitSheet extends StatefulWidget {
 
 class _LimitSheetState extends State<_LimitSheet> {
   static const presets = [15, 30, 45, 60, 90, 120, 180];
-  late int _minutes = widget.initial < 5 ? 5 : (widget.initial > 300 ? 300 : widget.initial);
+  late int _minutes = widget.initial.clamp(1, AppLimit.maxMinutes);
+  late bool _split = widget.weekend != null;
+  late int _weekend = (widget.weekend ?? widget.initial).clamp(1, AppLimit.maxMinutes);
 
   @override
   Widget build(BuildContext context) {
     final p = context.basalt;
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.lg),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.lg + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Daily limit for ${widget.name}', style: BasaltType.title.copyWith(color: p.text)),
             const SizedBox(height: Gap.xs),
-            Text('You get a reminder 5 minutes before and when you reach it.', style: BasaltType.body.copyWith(color: p.textMuted)),
-            const SizedBox(height: Gap.xl),
-            Center(child: Text(fmtMinutes(_minutes), style: BasaltType.hero.copyWith(color: p.text))),
-            Slider(
-              value: _minutes.toDouble(),
-              min: 5,
-              max: 300,
-              divisions: 59,
-              label: fmtMinutes(_minutes),
-              onChanged: (v) => setState(() => _minutes = v.round()),
+            Text(
+              _minutes >= 10
+                  ? 'You get a reminder 5 minutes before and when you reach it. Any time from 1 minute to 23 h 59 min.'
+                  : 'You get a reminder when you reach it. Any time from 1 minute to 23 h 59 min.',
+              style: BasaltType.body.copyWith(color: p.textMuted),
             ),
+            const SizedBox(height: Gap.lg),
+            if (_split) Text('Monday to Friday', style: BasaltType.label.copyWith(color: p.textMuted), textAlign: TextAlign.center),
+            DurationStepper(
+              key: const Key('limit-weekday'),
+              minutes: _minutes,
+              dialogTitle: _split ? 'Weekday limit' : 'Daily limit',
+              max: AppLimit.maxMinutes,
+              onChanged: (v) => setState(() => _minutes = v),
+            ),
+            const SizedBox(height: Gap.md),
             Wrap(
               spacing: Gap.sm,
               runSpacing: Gap.sm,
@@ -82,15 +102,34 @@ class _LimitSheetState extends State<_LimitSheet> {
                 for (final m in presets) BChip(label: fmtMinutes(m), selected: m == _minutes, onTap: () => setState(() => _minutes = m)),
               ],
             ),
+            const SizedBox(height: Gap.md),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Different limit on weekends'),
+              subtitle: const Text('Saturday and Sunday'),
+              value: _split,
+              onChanged: (v) => setState(() => _split = v),
+            ),
+            if (_split) ...[
+              Text('Saturday and Sunday', style: BasaltType.label.copyWith(color: p.textMuted), textAlign: TextAlign.center),
+              DurationStepper(
+                key: const Key('limit-weekend'),
+                minutes: _weekend,
+                dialogTitle: 'Weekend limit',
+                max: AppLimit.maxMinutes,
+                large: false,
+                onChanged: (v) => setState(() => _weekend = v),
+              ),
+            ],
             const SizedBox(height: Gap.xl),
-            BButton(label: 'Save limit', expand: true, onPressed: () => Navigator.pop(context, (minutes: _minutes, remove: false))),
+            BButton(label: 'Save limit', expand: true, onPressed: () => Navigator.pop(context, (minutes: _minutes, weekend: _split ? _weekend : null, remove: false))),
             if (widget.exists) ...[
               const SizedBox(height: Gap.sm),
               BButton(
                 label: 'Remove limit',
                 variant: BButtonVariant.ghost,
                 expand: true,
-                onPressed: () => Navigator.pop(context, (minutes: _minutes, remove: true)),
+                onPressed: () => Navigator.pop(context, (minutes: _minutes, weekend: null, remove: true)),
               ),
             ],
           ],
@@ -158,9 +197,9 @@ class LimitsScreen extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, 96),
         children: [
           Text(
-            'You get a notification 5 minutes before the limit and right when you reach it. '
-            'While limits are on, a silent "Watching your app limits" notification keeps these reminders on time; '
-            'it only checks while the screen is on. Apps are never blocked.',
+            'You get a notification 5 minutes before the limit and right when you reach it, and the optional card '
+            'on top of the app. While limits are on, a silent "Watching your app limits" notification keeps these '
+            'reminders on time; it only checks while the screen is on. Apps are never blocked, and limits reset at midnight.',
             style: BasaltType.body.copyWith(color: p.textMuted),
           ),
           if (!notifications) ...[
@@ -200,7 +239,7 @@ class LimitsScreen extends ConsumerWidget {
                 icon: Icons.layers_outlined,
                 title: 'Card on top of the app',
                 subtitle: overlayAllowed
-                    ? 'Shows a reminder over an app that is past its limit'
+                    ? 'Shows a reminder over an app that is past its limit. Ignore today hides it until midnight'
                     : 'Optional. Needs "Display over other apps"',
                 trailing: Switch(value: overlayOn, onChanged: (v) => _toggleOverlay(context, ref, v, overlayAllowed)),
                 onTap: () => _toggleOverlay(context, ref, !overlayOn, overlayAllowed),
@@ -215,7 +254,7 @@ class LimitsScreen extends ConsumerWidget {
                 return BListRow(
                   icon: Icons.bedtime_outlined,
                   title: 'Downtime schedule',
-                  subtitle: d.enabled ? '${fmtWindow(context, d)} · ${d.apps.length} ${d.apps.length == 1 ? 'app' : 'apps'}' : 'A daily quiet window for chosen apps',
+                  subtitle: d.enabled ? '${d.daysLabel}, ${fmtWindow(context, d)} · ${d.apps.length} ${d.apps.length == 1 ? 'app' : 'apps'}' : 'A quiet window for chosen apps',
                   chevron: true,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DowntimeScreen())),
                 );
@@ -240,18 +279,19 @@ class LimitsScreen extends ConsumerWidget {
                     final used = today?.totalFor(l.package) ?? Duration.zero;
                     final name = repo.infoFrom(apps, l.package).name;
                     final reached = used >= l.duration;
+                    final todayLimit = l.minutesOn(DateTime.now());
                     return AppUsageRow(
                       package: l.package,
                       name: name,
                       duration: used,
                       subtitle: !l.enabled
-                          ? 'Paused · ${fmtMinutes(l.minutes)} a day'
-                          : '${fmtDuration(used)} of ${fmtMinutes(l.minutes)} today${reached ? ' · reached' : ''}',
+                          ? 'Paused · ${limitLabel(l)}'
+                          : '${fmtDuration(used)} of ${fmtMinutes(todayLimit)} today${reached ? ' · reached' : ''}${l.weekendMinutes == null ? '' : ' · ${isWeekend(DateTime.now()) ? 'weekend' : 'weekday'} limit'}',
                       share: l.enabled ? used.inSeconds / l.duration.inSeconds : null,
                       onTap: () => showLimitSheet(context, ref, package: l.package, name: name, existing: l),
                       trailing: Switch(
                         value: l.enabled,
-                        onChanged: (v) => withRepo(ref, (r) => r.saveLimit(AppLimit(package: l.package, minutes: l.minutes, enabled: v))),
+                        onChanged: (v) => withRepo(ref, (r) => r.saveLimit(l.copyWith(enabled: v))),
                       ),
                     );
                   }),
