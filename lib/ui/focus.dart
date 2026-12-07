@@ -183,7 +183,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
             style: BasaltType.body.copyWith(color: p.textMuted, fontSize: 14),
           ),
           const SizedBox(height: Gap.lg),
-          BButton(label: 'Start ${fmtMinutes(_minutes)} focus', icon: Icons.play_arrow_rounded, expand: true, busy: _busy, onPressed: _start),
+          BButton(label: 'Start focus', icon: Icons.play_arrow_rounded, expand: true, busy: _busy, onPressed: _start),
         ],
       ),
     );

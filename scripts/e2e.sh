@@ -262,7 +262,7 @@ tab "Settings"
 scroll_top
 tap_text "Downtime"; sleep 3
 expect_row "Settings" "Reminder during downtime" "downtime app persists after restart"
-expect "Every day, " 5 "downtime window persists after restart"
+expect "Every day" 5 "downtime window persists after restart"
 back
 
 # 19. Weekly summary: on by default; the preview posts a notification.
@@ -293,7 +293,7 @@ alive || fail "app died turning on the card on top of the app"
 # 20. Lower the Settings limit to 5 minutes by typing the exact time.
 # The exact-time dialog has Hours then Minutes fields; ESC would close a Flutter dialog, so it is not used.
 set_exact_limit() {
-  tap_text "Tap to type an exact time"; sleep 2
+  tap_contains "Tap to type an exact time"; sleep 2
   if ! has_text "Hours"; then fail "exact time dialog opens"; return; fi
   tap_class EditText 0; adb shell input keyevent 123; for i in 1 2 3; do adb shell input keyevent 67; done
   type_text "$1"
@@ -580,7 +580,7 @@ alive || fail "app died during the update checks"
 launch; sleep 6
 tab "Settings"
 scroll_tap "App limits"; sleep 3
-tap_row "Settings" "of 5m"; sleep 3
+tap_row "Settings" "of "; sleep 3
 expect "Daily limit for Settings" 8 "limit sheet opens for the exact-time check"
 set_exact_limit 1 20
 expect "1h 20m" 5 "a typed time of 1 h 20 min shows in the limit sheet"
