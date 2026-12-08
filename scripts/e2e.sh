@@ -294,7 +294,8 @@ alive || fail "app died turning on the card on top of the app"
 # The exact-time dialog has Hours then Minutes fields; ESC would close a Flutter dialog, so it is not used.
 set_exact_limit() {
   tap_contains "Tap to type an exact time"; sleep 2
-  if ! has_text "Hours"; then fail "exact time dialog opens"; return; fi
+  dump; if ! grep -q 'android.widget.EditText' /tmp/ui.xml; then fail "exact time dialog opens"; return; fi
+  pass "exact time dialog opens"
   tap_class EditText 0; adb shell input keyevent 123; for i in 1 2 3; do adb shell input keyevent 67; done
   type_text "$1"
   tap_class EditText 1; adb shell input keyevent 123; for i in 1 2 3; do adb shell input keyevent 67; done
@@ -598,7 +599,7 @@ shot e2e-28-downtime-days
 back
 scroll_tap "Focus mode"; sleep 3
 tap_text "Custom"; sleep 2
-if has_text "Hours"; then pass "focus length can be typed"; else fail "focus length can be typed"; fi
+dump; if grep -q 'android.widget.EditText' /tmp/ui.xml; then pass "focus length can be typed"; else fail "focus length can be typed"; fi
 tap_text "Cancel"; sleep 1
 back
 alive || fail "app died during the 2.6 checks"
