@@ -400,9 +400,11 @@ open_settings
 reach "Back up to a file"
 tap_text "Back up to a file"; sleep 3
 expect "Protect this backup?" 10 "backup asks about a password"
-# Close the keyboard between fields: it shifts the dialog, and the second tap can land on the first field.
-tap_class EditText 0; type_text "secret123"; hide_keyboard
-tap_class EditText 1; type_text "secret123"; hide_keyboard
+# Close the keyboard between fields (Back, only while it shows; Escape would close the dialog):
+# the keyboard shifts the dialog, and the second tap can land on the first field.
+kb_down() { adb shell dumpsys input_method | grep -qE "mInputShown=true|isInputShown=true" && adb shell input keyevent 4; sleep 1; }
+tap_class EditText 0; type_text "secret123"; kb_down
+tap_class EditText 1; type_text "secret123"; kb_down
 # No Escape here: it closes a Flutter dialog. The dialog sits above the keyboard.
 tap_text "Save with password"; sleep 8
 shot e2e-26-save-screen
