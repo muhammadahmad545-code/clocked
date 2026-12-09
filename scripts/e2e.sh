@@ -578,8 +578,11 @@ adb shell input keyevent 4; sleep 2
 alive || fail "app died during the update checks"
 
 # --- 2.6: exact limit times, a weekend limit, downtime days and a custom focus length ---------
+# Start fresh: a plain launch resumes Settings scrolled to the bottom, above which App limits hides.
+adb shell am force-stop "$PKG"; sleep 2
 launch; sleep 6
 tab "Settings"
+scroll_top
 scroll_tap "App limits"; sleep 3
 tap_row "Settings" "of "; sleep 3
 expect "Daily limit for Settings" 8 "limit sheet opens for the exact-time check"
