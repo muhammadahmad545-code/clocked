@@ -546,8 +546,13 @@ if has_text "GitHub"; then fail "Settings does not mention GitHub"; else pass "S
 if has_text "each time"; then fail "no 'checks each time' text"; else pass "no 'checks each time' text"; fi
 if has_text "Release notes"; then fail "no release-notes row"; else pass "no release-notes row"; fi
 
-open_with_update_test
-expect "is available" 40 "the update card offers the latest version"
+# GitHub's API sometimes rate-limits the shared CI address; wait and try again before judging.
+for attempt in 1 2 3; do
+  open_with_update_test
+  wait_contains "is available" 15 && break
+  echo "update not offered yet (attempt $attempt); waiting before trying again"; sleep 40
+done
+expect "is available" 20 "the update card offers the latest version"
 shot e2e-update-available
 if has_text "Full Changelog"; then fail "release notes are cleaned"; else pass "release notes are cleaned"; fi
 tap_text "Update"; sleep 1
