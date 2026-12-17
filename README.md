@@ -1,156 +1,115 @@
-<p align="center"><img src="assets/logo.png" width="112" alt="Clocked logo"></p>
+<p align="center"><img src="assets/logo.png" width="112" alt="Clocked icon"></p>
 
-# Clocked
+<h1 align="center">Clocked</h1>
 
-*Renamed from **AppPulse** in 2.0.1, so it is not confused with Pulse, the suite's notification inbox.*
+<p align="center"><b>See where your phone time goes, without giving it away.</b><br>
+A screen-time tracker for Android with limits, downtime, focus sessions and reports. Everything is measured and stored on the phone.</p>
 
-Offline screen-time tracker for Android, part of the Basalt app suite. Clocked reads Android's own usage
-records (UsageStatsManager), rebuilds every app session from them and keeps the history on the phone.
+<p align="center">
+<a href="https://github.com/muhammadahmad545-code/clocked/releases/latest"><img src="https://img.shields.io/github/v/release/muhammadahmad545-code/clocked?label=Download%20APK&style=for-the-badge&color=0369a1" alt="Download the latest APK"></a>
+<a href="https://github.com/muhammadahmad545-code/clocked/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/muhammadahmad545-code/clocked/build.yml?branch=main&style=for-the-badge&label=build%20and%20tests" alt="Build and test status"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0369a1?style=for-the-badge" alt="MIT licence"></a>
+</p>
 
-## What's new in 2.6
+<p align="center">
+<img src="docs/screenshots/today.png" width="24%" alt="Today: screen time against the daily goal, unlocks, use by hour and the most used apps">
+<img src="docs/screenshots/insights.png" width="24%" alt="Insights: total, average and busiest day with a daily chart and categories">
+<img src="docs/screenshots/limits.png" width="24%" alt="App limits with today's use, and the downtime schedule">
+<img src="docs/screenshots/today-dark.png" width="24%" alt="Today in the dark theme">
+</p>
+<p align="center"><sub>Real screens from an Android emulator, filled with made-up apps and usage.</sub></p>
 
-- **Any limit you want:** type an exact time (7 minutes, 1 h 20 min, anything from 1 minute to 23 h 59 min) or nudge it with −5, −1, +1, +5. Before, limits moved in 5-minute steps and stopped at 5 hours.
-- **A different limit on weekends:** for example 45 minutes on weekdays and 2 hours on Saturday and Sunday. Reminders and the card follow the right one each day.
-- **"Ignore today" on the card:** the card on top of an app that is past its limit can now be put away until midnight. Dismiss still hides it for 10 minutes.
-- **Downtime on chosen days:** every day, weekdays, weekends or any days you pick. A window that runs past midnight belongs to the day it starts.
-- **Custom focus length and daily goal:** type any length instead of choosing only from the presets. Focus sessions over an hour count down as h:mm:ss.
-- **Clearer wording:** the limit sheet only promises the 5-minute warning for limits of 10 minutes or more, the downtime help text describes how quickly reminders really arrive, report files are named clocked-…, and errors no longer show technical messages.
-- Messages at the bottom of the screen go away after a few seconds and can be swiped away left or right.
+## Why it is interesting
 
-## What's new in 2.5
+- **It rebuilds every session itself.** Android only hands out raw events, with pauses missing and screen-off in the middle. Clocked turns them into clean sessions, and an *Accuracy check* screen puts its numbers next to Android's own.
+- **Reminders that come on time.** Background jobs on Android can be an hour late. While a limit is on, a small service watches app switches with the screen on and books a check for the moment the app in front reaches its limit.
+- **The same rules in two languages.** The app (Dart) and the limit checker (Kotlin) share one set of session rules, with the same test cases on both sides, so a reminder fires at the total the app shows.
+- **History that lasts.** Android forgets usage after about a week. Clocked keeps it, and can move it to a new phone in a backup file, optionally encrypted with AES-256-GCM.
+- **Private by design.** No account and no analytics. The only network use is the update check, and usage history stays out of Android's cloud backup.
+- **Tested like a person would use it.** Every code change runs 76 unit and widget tests, then installs the app on an emulator, uses other apps for real, and checks that limits, the card, focus sessions, the tile, backups and a real update download work.
 
-- **Updates keep going in the background:** after you tap Update you can leave the app or let the phone sleep; the download continues (with progress in the notification shade) and the app shows **Install update** when you come back. A notification says when it is ready.
-- **Simpler Updates section:** *Check for updates* shows your version and the app's size, with a proper Check button. The update card shows short release notes before you download and a clear Ready to install step.
+## Install
 
-## What's new in 2.4
+1. Download **`clocked-<version>-arm64-v8a.apk`** from the [latest release](https://github.com/muhammadahmad545-code/clocked/releases/latest). It fits almost every phone from the last several years; `armeabi-v7a` is for older 32-bit phones.
+2. Open it and allow the install.
+3. Allow *usage access* when Clocked asks. The last few days appear straight away, because Android already has them.
 
-- **Appearance, your way:** Settings → Appearance. Theme (system, light, dark), 12 accent colours or any colour from the picker, background tone (neutral, warm, cool, tinted, pure black), font (Inter, Manrope, Space Grotesk, Lora or the system font), text size and bold text, density, corner shape, depth (flat, soft shadows or glass), navigation bar style and animations.
-- **Live preview:** the screen redraws itself with your choices before you press Apply; Reset to default is one tap away. Custom colours are adjusted just enough to stay readable in both themes.
-
-## What's new in 2.3
-
-- **Backup and restore for a new phone:** Settings → *Back up to a file* saves your screen-time history (Android itself keeps only about a week), app limits, focus sessions, downtime, goal and weekly-summary setting into one file, through Android's own "Save to" screen (Downloads, Drive, a USB stick…). On the new phone, install Clocked, allow usage access, then use *Restore from a backup*.
-- **Optional password:** the file can be sealed with AES-256-GCM under a key derived from your password (PBKDF2-HMAC-SHA256, 210,000 rounds). A wrong password is caught before anything changes; without one, the file is readable JSON.
-- **Nothing counted twice:** days this phone already has (from its own Android history or an earlier restore) are kept as they are, today is left to live tracking, limits you already set win, and focus sessions are matched by start time. Restoring the same file again adds nothing. Restored limits and downtime take effect at once.
-- The limit card's "display over other apps" permission is per phone, so that switch is not part of a backup.
-
-## What's new in 2.2
-
-- **Limit reminders on time.** A 45-minute limit now notifies at 45 minutes, not an hour later. While any
-  limit or downtime schedule is on, a silent "Watching your app limits" notification keeps a small
-  watcher running that notices app switches within a few seconds (screen on only) and checks again at the
-  exact minute the app in front reaches its limit. The card on top of the app appears at that moment and
-  again each time you reopen the app after the limit.
-- **Correct session times.** Android's "screen on" and "screen off" events were read the wrong way round,
-  so on some phones (for example waking straight into an app without a lock screen) the time until the
-  next screen-off was lost or a session ended at the wrong moment. Sessions, totals and open/close times
-  are now right, and the last week Android still has is rebuilt once after the update.
-- The background check and the app now share one set of session rules (with unit tests on both sides),
-  so the reminder fires at the same total the app shows.
-- Changing a limit during the day notifies again at the new limit.
-
-## What's new in 2.1
-
-- **New logo**: a stopwatch whose face is a donut of usage segments in sky tones.
-- **Home-screen widget**: today's screen time, the change against yesterday and your top 3 apps with their
-  minutes. Tap it to open Clocked. It refreshes whenever the app syncs and on the background check.
-- **Focus tile** in Quick Settings: tap to start a 25-minute focus session, tap again to stop it. While a
-  session runs the tile is lit and shows the minutes left. The app and the tile share one session, so the
-  focus screen always shows what the tile started or stopped. Long-press the tile to open the focus screen.
-- **Launcher shortcuts**: long-press the icon for *Start focus* (starts a 25-minute session) and *App limits*.
-- **Downtime**: pick a daily window (for example 23:00–07:00, across midnight) and apps. Opening one of those
-  apps in the window gets a gentle "It's downtime" notification, at most once per app every 10 minutes.
-  Nothing is blocked. Settings → Downtime, or App limits → Downtime schedule.
-- **Weekly summary**: every Monday morning (on by default) a notification with last week's total, the daily
-  average, the change from the week before and the top app. Scheduled natively, so it arrives with the app
-  closed. Settings → Weekly summary also has *Send a preview now*.
-- Settings has a *Quick access* group that explains the widget, the tile and the shortcuts.
+New versions are offered inside the app. See the [changelog](CHANGELOG.md) for what changed.
 
 ## Features
 
-- **Today**: screen time with a daily goal ring, change vs yesterday, unlocks, app opens, longest session,
-  usage by hour and the most used apps.
-- **Apps**: every app you used today, in the last 7 or 30 days, with search, sort and opens. Each app has a
-  detail page: today, 7-day average, 30-day total, a 7-day chart, today by hour, recent sessions, its limit
-  and a shortcut to Android's app info.
-- **Insights**: overview (total, daily average, busiest day, daily chart, categories, top apps, focus) and a
-  day-by-day timeline of sessions.
-- **App limits**: a daily limit per app. A notification arrives 5 minutes before and when the limit is
-  reached. Optional reminder card drawn over the app (needs "Display over other apps"). Apps are never blocked.
-- **Focus sessions**: 15–90 minute sessions with a countdown notification, a completion notification and a
-  summary of time spent in other apps during the session.
-- **Reports**: CSV or PDF for this week, last 7 days, last 30 days or this month, shared through Android.
-- **Accuracy check**: today's per-app numbers next to Android's own totals.
-- Usage access onboarding with an "Open settings" button that re-checks when you come back; a clear card
-  everywhere data would be while access is missing.
-- System, light and dark themes.
+- **Today**: screen time with a daily goal ring, the change from yesterday, unlocks, app opens, longest session, use by hour and the most used apps.
+- **Apps**: every app you used today or in the last 7 or 30 days, with search and sorting. Each app has its own page with averages, charts, recent sessions and its limit.
+- **Insights**: totals, daily average, busiest day, categories and top apps, and a day-by-day timeline of sessions.
+- **App limits**: any time from 1 minute to 23 h 59 min, with a different one for weekends if you like. A notification comes 5 minutes before and when you reach it, and an optional card can appear on top of the app.
+- **Downtime**: a daily window on the days you choose. Opening one of the chosen apps in it gets a gentle reminder.
+- **Focus sessions**: any length up to 12 hours, with a countdown and a summary of the time you spent in other apps.
+- **Weekly summary**: last week's total, average and top app, every Monday morning.
+- **Reports**: CSV or PDF for a week, 7 days, 30 days or the month, shared through Android.
+- **Quick access**: a home-screen widget, a Focus tile in Quick Settings and launcher shortcuts.
+- **Backup and restore**: one file with history, limits, focus sessions and settings. Restoring never counts a day twice.
+- **Appearance**: light and dark themes, accent colour, font, text size, density and more.
 
 ## How it works
 
-- Sessions are rebuilt from resume/pause events: one app in front at a time, screen off/lock ends a session,
-  sessions over midnight are split between days, the home screen, System UI and Clocked are not counted.
-  Unit tests cover these cases (`test/reconstruct_test.dart`).
-- Android keeps about a week of events, so Clocked stores sessions in SQLite. It syncs on open and every
-  time you return to the app.
-- While any limit or downtime schedule is on, a small foreground service (with a silent notification)
-  watches for app switches every few seconds while the screen is on, and books an exact check for the
-  moment the app in front crosses its threshold. With the screen off it does nothing. A WorkManager job
-  every 15 minutes is the fallback (and refreshes the widget). Nothing runs otherwise (apart from the
-  Monday summary alarm, if it is on).
-- The limit checker (Kotlin, `Sessions.kt`) is a line-for-line port of the Dart session rules, with the
-  same test cases on both sides (`android/app/src/test`).
-- The running focus session lives natively (shared with the Quick Settings tile); the app imports
-  sessions the tile started or stopped when it opens, or immediately if it is already open.
+- One app is in front at a time; screen off or lock ends a session, and sessions over midnight are split between the days. The home screen, System UI and Clocked itself are not counted.
+- Clocked reads new events each time you open it and stores the sessions in SQLite.
+- The limit watcher runs only while a limit or downtime is on, and does nothing with the screen off. A job every 15 minutes is the fallback and refreshes the widget.
+- A focus session lives on the Android side, shared by the app and the Quick Settings tile, and ends with an exact alarm.
 
-## Permissions — and why
+## Stack
+
+Flutter, Riverpod, sqflite, cryptography (AES-GCM and PBKDF2), pdf, and Kotlin for usage records, the limit watcher, alarms, the widget, the tile and shortcuts. The design system and updater come from the shared [`basalt`](https://github.com/muhammadahmad545-code/basalt-flutter) package.
+
+## Permissions, and why
 
 | Permission | Why |
 |---|---|
-| Usage access (`PACKAGE_USAGE_STATS`) | Reading Android's own app-usage records. Granted by you in Settings. |
-| Notifications | Limit reminders, downtime nudges, the focus timer and the weekly summary. |
-| Display over other apps (optional) | Only for the reminder card over an app that is past its limit. |
-| Run at startup (`RECEIVE_BOOT_COMPLETED`) | Setting the Monday summary alarm again and restarting the limit watcher after a restart. |
-| Foreground service (`FOREGROUND_SERVICE`, special use) | The limit watcher, only while limits or downtime are on, so reminders arrive on time. |
-| Internet | Only the update check against GitHub releases. |
-| Install packages | Opening the Android installer for a downloaded update. |
+| Usage access | Reading Android's own app-usage records. You grant it in Settings |
+| Notifications | Limit and downtime reminders, the focus timer and the weekly summary |
+| Display over other apps (optional) | Only for the reminder card over an app that is past its limit |
+| Exact alarms | Ending a focus session at its exact minute |
+| Run at startup | Setting the alarms and the limit watcher again after a restart |
+| Foreground service | The limit watcher, only while limits or downtime are on |
+| Internet, install packages | Checking GitHub for updates and installing them; nothing else goes online |
 
 ## Honest limits
 
 - Clocked never blocks an app. Limits and downtime are reminders; you decide.
-- Limit reminders and downtime nudges arrive within a few seconds while the limit watcher runs. Its
-  notification can be hidden (long-press it, or turn off the "Limit watcher" channel), but if you stop
-  the app from the system's task manager or a battery saver kills it, Clocked falls back to WorkManager,
-  which Android may delay; opening Clocked starts the watcher again.
+- Open it at least once a week. Android keeps about a week of records, so days that pass without opening Clocked for longer than that are lost. Averages skip them.
+- If you stop Clocked from the task manager, or a battery saver does, reminders fall back to a background job that Android may delay. Opening Clocked starts the watcher again.
 - The widget can be up to about 15 minutes behind while the app is closed.
-- The widget shows the app's own numbers after each sync; between syncs the background check recomputes
-  them natively, which can differ from the app by a minute or so.
-- Android keeps roughly a week of usage records. The weekly summary reads last week from Android; "the
-  week before" comes from Clocked's saved history or the previous summary, and is left out when neither
-  exists. The Monday alarm is inexact, so it can arrive a little after 09:00.
-- The Focus tile always starts a 25-minute session; pick other lengths in the app.
+- The Focus tile always starts a 25-minute session; choose other lengths in the app.
+- Without a password, a backup file is readable text that shows which apps you used and when. A forgotten password cannot be recovered.
 
 ## Updates
 
-On every launch (and on return after 15 minutes) the app checks the latest GitHub release of
-`muhammadahmad545-code/clocked`, downloads the APK for the phone's ABI, verifies its SHA-256 and opens the
-Android installer. Settings has "Check for updates".
-
-## Stack
-
-Flutter 3.47, Riverpod, sqflite, the shared `basalt` package (theme, widgets, updater), Kotlin for
-UsageStatsManager/PackageManager/WorkManager/AlarmManager/notifications, the home-screen widget, the
-Quick Settings tile and launcher shortcuts, `pdf` and `share_plus` for reports.
+When Clocked opens (and again after 15 minutes in the background) it checks this repository's GitHub releases. When a newer version exists, it offers to download the APK for the phone's processor, verifies its SHA-256 and opens Android's installer.
 
 ## Build
 
-CI (`.github/workflows/build.yml`) runs analyze and tests, builds split-per-ABI release APKs and runs an
-emulator smoke test with end-to-end checks (`scripts/smoke.sh`, `scripts/e2e.sh`). Locally:
-
-```sh
+```bash
 flutter pub get
+flutter analyze
 flutter test
 flutter build apk --release --split-per-abi
 ```
 
-Release signing comes from the `RELEASE_KEYSTORE_*` environment variables; without them the build is
-debug-signed.
+CI (`.github/workflows/build.yml`) runs the tests, builds the APKs, and walks through the app on an emulator (`scripts/smoke.sh`, `scripts/e2e.sh`). Tags `v*` publish a release, signed with the suite key from repository secrets. The screenshots above come from `tool/demo_main.dart`, which is not part of the app.
+
+Clocked was called **AppPulse** before 2.0.1, and its package name is still `dev.basalt.apppulse`.
+
+## Part of Basalt
+
+Clocked belongs to **Basalt**, a family of offline Android apps that share one design and one update system:
+[Relay](https://github.com/muhammadahmad545-code/relay) ·
+[Autopilot](https://github.com/muhammadahmad545-code/autopilot) ·
+[Notivault](https://github.com/muhammadahmad545-code/notivault) ·
+[Scanly](https://github.com/muhammadahmad545-code/scanly) ·
+[Gymdesk](https://github.com/muhammadahmad545-code/gymdesk) ·
+[Plania](https://github.com/muhammadahmad545-code/plania) ·
+[Nearchat](https://github.com/muhammadahmad545-code/nearchat)
+
+## Licence
+
+[MIT](LICENSE)
