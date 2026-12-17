@@ -36,7 +36,10 @@ String fmtDuration(Duration d) {
 /// Minutes as a limit label: `30m`, `1h`, `1h 30m`.
 String fmtMinutes(int minutes) => fmtDuration(Duration(minutes: minutes));
 
-String fmtTime(DateTime t) => DateFormat.jm().format(t);
+/// Follows the phone's own "Use 24-hour format" setting; set by the app when it builds.
+bool use24HourClock = false;
+
+String fmtTime(DateTime t) => use24HourClock ? DateFormat.Hm().format(t) : DateFormat.jm().format(t);
 
 String fmtDayLong(DateTime d) => DateFormat('EEEE, d MMMM').format(d);
 

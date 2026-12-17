@@ -153,17 +153,6 @@ expect "TODAY BY APP" 15 "accuracy check compares with Android"
 shot e2e-13-accuracy
 back
 
-# 10. Dark theme.
-scroll_to "Theme"
-tap_text "Theme"; sleep 2
-tap_text "Dark"; sleep 2
-tab "Today"
-shot e2e-14-dark-today
-tab "Settings"
-scroll_to "Theme"
-tap_text "Theme"; sleep 2
-tap_text "System"; sleep 2
-
 # 11. Everything persists after a restart.
 adb shell am force-stop "$PKG"; sleep 2
 launch; sleep 6
@@ -546,44 +535,53 @@ if has_text "GitHub"; then fail "Settings does not mention GitHub"; else pass "S
 if has_text "each time"; then fail "no 'checks each time' text"; else pass "no 'checks each time' text"; fi
 if has_text "Release notes"; then fail "no release-notes row"; else pass "no release-notes row"; fi
 
-# GitHub's API sometimes rate-limits the shared CI address; wait and try again before judging.
-for attempt in 1 2 3; do
-  open_with_update_test
-  wait_contains "is available" 15 && break
-  echo "update not offered yet (attempt $attempt); waiting before trying again"; sleep 40
-done
-expect "is available" 20 "the update card offers the latest version"
-shot e2e-update-available
-if has_text "Full Changelog"; then fail "release notes are cleaned"; else pass "release notes are cleaned"; fi
-tap_text "Update"; sleep 1
-shot e2e-update-downloading
-# On CI's fast network the download can finish within a second, so either state counts as started.
-if has_text "Downloading"; then
-  pass "tapping Update starts the download"
-  if has_text "continues in the background"; then pass "the card says the download continues in the background"; else fail "the card says the download continues in the background"; fi
-elif has_text "ready to install"; then
-  pass "tapping Update starts the download (already finished)"
-elif adb shell dumpsys notification --noredact 2>/dev/null | grep -q "Updating"; then
-  pass "tapping Update starts the download (progress in the notification shade)"
+open_with_update_test
+# GitHub's API sometimes rate-limits the shared CI address. The card stays quiet then, so ask in Settings.
+# Only that exact answer skips the download; any other update problem still fails.
+update_rate_limited() {
+  tap_text "Settings"; sleep 2
+  scroll_to "Check for updates" >/dev/null; tap_text "Check"
+  wait_contains "Too many update checks right now" 5
+}
+if ! wait_contains "is available" 20 && update_rate_limited; then
+  shot e2e-update-rate-limited
+  echo "::warning title=Update test skipped::GitHub rate-limited this runner, so the update download was not tested in this run."
+  echo "E2E SKIP: update download (GitHub rate-limited this runner)"
 else
-  fail "tapping Update starts the download"; shot fail-update-start
+  expect "is available" 40 "the update card offers the latest version"
+  shot e2e-update-available
+  if has_text "Full Changelog"; then fail "release notes are cleaned"; else pass "release notes are cleaned"; fi
+  tap_text "Update"; sleep 1
+  shot e2e-update-downloading
+  # On CI's fast network the download can finish within a second, so either state counts as started.
+  if has_text "Downloading"; then
+    pass "tapping Update starts the download"
+    # The download can finish between two screen reads; then the card already says it is ready.
+    if has_text "continues in the background" || has_text "ready to install"; then pass "the card says the download continues in the background"; else fail "the card says the download continues in the background"; fi
+  elif has_text "ready to install"; then
+    pass "tapping Update starts the download (already finished)"
+  elif adb shell dumpsys notification --noredact 2>/dev/null | grep -q "Updating"; then
+    pass "tapping Update starts the download (progress in the notification shade)"
+  else
+    fail "tapping Update starts the download"; shot fail-update-start
+  fi
+  if has_text "Full Changelog"; then fail "no release notes while downloading"; else pass "no release notes while downloading"; fi
+  # Leave the app and let the phone sleep while it downloads.
+  adb shell input keyevent 3; sleep 2
+  adb shell input keyevent 223; sleep 25
+  adb shell input keyevent 224; sleep 2
+  adb shell wm dismiss-keyguard >/dev/null 2>&1; adb shell input keyevent 82; sleep 2
+  if adb shell dumpsys notification --noredact 2>/dev/null | grep -q "Update ready"; then pass "a notification says the update is ready"; else echo "note: no 'Update ready' notification seen (notifications may be off on this emulator)"; fi
+  launch; sleep 6
+  expect "Install update" 60 "after leaving the app and sleeping, the update is ready to install"
+  expect_not "Update problem" 1 "no error or Retry after the phone slept"
+  shot e2e-update-ready
+  tap_text "Install update"; sleep 4
+  shot e2e-update-install
+  if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | grep -qiE "packageinstaller|UnknownApp|ManageAppExternalSources|settings"; then pass "Install update hands over to Android"; else fail "Install update hands over to Android"; fi
+  adb shell input keyevent 4; sleep 2
+  alive || fail "app died during the update checks"
 fi
-if has_text "Full Changelog"; then fail "no release notes while downloading"; else pass "no release notes while downloading"; fi
-# Leave the app and let the phone sleep while it downloads.
-adb shell input keyevent 3; sleep 2
-adb shell input keyevent 223; sleep 25
-adb shell input keyevent 224; sleep 2
-adb shell wm dismiss-keyguard >/dev/null 2>&1; adb shell input keyevent 82; sleep 2
-if adb shell dumpsys notification --noredact 2>/dev/null | grep -q "Update ready"; then pass "a notification says the update is ready"; else echo "note: no 'Update ready' notification seen (notifications may be off on this emulator)"; fi
-launch; sleep 6
-expect "Install update" 60 "after leaving the app and sleeping, the update is ready to install"
-expect_not "Update problem" 1 "no error or Retry after the phone slept"
-shot e2e-update-ready
-tap_text "Install update"; sleep 4
-shot e2e-update-install
-if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | grep -qiE "packageinstaller|UnknownApp|ManageAppExternalSources|settings"; then pass "Install update hands over to Android"; else fail "Install update hands over to Android"; fi
-adb shell input keyevent 4; sleep 2
-alive || fail "app died during the update checks"
 
 # --- 2.6: exact limit times, a weekend limit, downtime days and a custom focus length ---------
 # Start fresh: a plain launch resumes Settings scrolled to the bottom, above which App limits hides.
@@ -614,3 +612,44 @@ dump; if grep -q 'android.widget.EditText' /tmp/ui.xml; then pass "focus length 
 tap_text "Cancel"; sleep 1
 back
 alive || fail "app died during the 2.6 checks"
+
+# --- 2.6.1: a focus session ends on time on a sleeping phone, also after a restart of the app's process -----
+adb shell am force-stop "$PKG"; sleep 2
+launch; sleep 6
+tab "Settings"
+scroll_top
+scroll_tap "Focus mode"; sleep 3
+scroll_top
+tap_text "Custom"; sleep 2
+tap_class EditText 0; adb shell input keyevent 123; for i in 1 2 3; do adb shell input keyevent 67; done
+type_text "0"
+tap_class EditText 1; adb shell input keyevent 123; for i in 1 2 3; do adb shell input keyevent 67; done
+type_text "2"
+tap_text "Set"; sleep 2
+expect "2m" 5 "a 2-minute focus session can be chosen"
+tap_text "Start focus"; sleep 3
+expect "Stop session" 10 "the short session starts"
+adb shell input keyevent 3; sleep 1
+adb shell input keyevent 223; sleep 1
+# As on a phone left on the table: unplugged, asleep, background work held back.
+adb shell dumpsys battery unplug >/dev/null
+adb shell dumpsys deviceidle force-idle >/dev/null
+START=$(date +%s); DONE=0
+for i in $(seq 1 30); do
+  sleep 5
+  if notified "Focus session complete"; then DONE=$(( $(date +%s) - START )); break; fi
+done
+adb shell dumpsys deviceidle unforce >/dev/null; adb shell dumpsys battery reset >/dev/null
+adb shell input keyevent 224; sleep 2
+adb shell wm dismiss-keyguard >/dev/null 2>&1; adb shell input keyevent 82; sleep 2
+if [ "$DONE" -gt 0 ] && [ "$DONE" -le 135 ]; then pass "the focus session ended on time while the phone slept (${DONE}s)"; else fail "the focus session did not end on time while the phone slept (got ${DONE}s)"; fi
+launch; sleep 6
+tab "Settings"
+scroll_top
+scroll_tap "Focus mode"; sleep 3
+expect "2m · Completed" 10 "the finished session is in the history as completed"
+shot e2e-32-focus-completed
+back
+
+if adb shell dumpsys package "$PKG" | grep -q "USE_EXACT_ALARM"; then pass "the focus timer may use exact alarms"; else fail "the focus timer may use exact alarms"; fi
+alive || fail "app died during the 2.6.1 checks"

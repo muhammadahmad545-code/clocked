@@ -63,7 +63,10 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     final active = ref.read(activeFocusProvider).valueOrNull;
     if (active == null || !mounted) return;
     if (!DateTime.now().isBefore(active.plannedEnd)) {
-      _finish(active);
+      // Away from the app, the native timer ends the session and posts "Focus session complete". Ending it
+      // here as well would cancel that notification and show the result to nobody.
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state == null || state == AppLifecycleState.resumed) _finish(active);
     } else {
       setState(() {});
     }

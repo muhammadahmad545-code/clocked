@@ -48,10 +48,16 @@ class AppDb {
   // Sessions ---------------------------------------------------------------
 
   /// Replaces every stored session that starts at or after [from] (sync rebuilds that window).
-  Future<void> replaceSessionsFrom(DateTime from, List<Session> sessions, Map<String, int> unlocks) async {
+  ///
+  /// [recordsFrom] is the first moment Android still has records for. After a week or more without
+  /// opening Clocked it can be later than [from]; what was stored before it is the only copy left and stays.
+  Future<void> replaceSessionsFrom(DateTime from, List<Session> sessions, Map<String, int> unlocks, {DateTime? recordsFrom}) async {
+    final partial = recordsFrom != null && recordsFrom.isAfter(from);
+    final cut = partial ? recordsFrom : from;
     await _db.transaction((txn) async {
-      await txn.delete('sessions', where: 'start_ms >= ?', whereArgs: [from.millisecondsSinceEpoch]);
-      await txn.delete('days', where: 'day >= ?', whereArgs: [dayKey(from)]);
+      final kept = partial ? await txn.query('days', where: 'day = ?', whereArgs: [dayKey(cut)]) : const <Map<String, Object?>>[];
+      await txn.delete('sessions', where: 'start_ms >= ?', whereArgs: [cut.millisecondsSinceEpoch]);
+      await txn.delete('days', where: 'day >= ?', whereArgs: [dayKey(cut)]);
       final batch = txn.batch();
       for (final s in sessions) {
         batch.insert('sessions', {
@@ -61,7 +67,14 @@ class AppDb {
           'day': s.day,
         });
       }
-      for (final e in unlocks.entries) {
+      final counts = {...unlocks};
+      for (final r in kept) {
+        // Part of this day is gone from Android, so the higher count is the better one.
+        final day = r['day']! as String;
+        final before = r['unlocks']! as int;
+        if (before > (counts[day] ?? 0)) counts[day] = before;
+      }
+      for (final e in counts.entries) {
         batch.insert('days', {'day': e.key, 'unlocks': e.value}, conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await batch.commit(noResult: true);

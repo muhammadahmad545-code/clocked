@@ -9,7 +9,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Optional: show a limit reminder on top of the app that reached its limit. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <!-- Set the Monday weekly-summary alarm again after a restart. -->
+    <!-- The focus timer ends at its exact minute, also while the phone sleeps. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Set the focus and Monday-summary alarms again after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- While limits or downtime are on: a silent foreground service that keeps reminders on time. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -68,7 +71,6 @@
             <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
         </service>
 
-        <!-- Weekly summary alarm, and re-arming it after a reboot or an app update. -->
         <!-- Limit watcher: checks app switches while the screen is on so limit reminders are on time. -->
         <service
             android:name=".LimitGuard"
@@ -79,10 +81,16 @@
                 android:value="Checks on-device app usage against daily limits the user set, so limit reminders arrive on time" />
         </service>
 
+        <!-- End of a focus session. -->
+        <receiver android:name=".FocusEndReceiver" android:exported="false" />
+
+        <!-- Weekly summary alarm, and setting alarms again after a reboot, an app update or a clock change. -->
         <receiver android:name=".WeeklySummaryReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
 

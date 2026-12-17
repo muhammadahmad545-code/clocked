@@ -78,7 +78,9 @@ UsageReport buildReport({required String title, required RangeUsage range, requi
 }
 
 String _csvField(String v) {
-  if (v.contains(',') || v.contains('"') || v.contains('\n')) return '"${v.replaceAll('"', '""')}"';
+  // App names come from other apps: a leading =, +, - or @ must stay text and not run as a spreadsheet formula.
+  if (v.isNotEmpty && '=+-@\t\r'.contains(v[0]) && num.tryParse(v) == null) v = "'$v";
+  if (v.contains(',') || v.contains('"') || v.contains('\n') || v.contains('\r')) return '"${v.replaceAll('"', '""')}"';
   return v;
 }
 
@@ -109,6 +111,12 @@ String reportCsv(UsageReport r) {
 
 /// The built-in PDF fonts only cover Latin-1; replace anything else so names never break the file.
 String _latin1(String s) => String.fromCharCodes(s.runes.map((r) => r <= 0xFF ? r : 0x3F));
+
+/// A name the PDF can show: an app named in Urdu or Chinese falls back to its package name instead of "????".
+String pdfName(ReportApp a) {
+  final plain = a.name.runes.where((r) => r <= 0xFF).length;
+  return plain * 2 >= a.name.runes.length ? _latin1(a.name) : a.package;
+}
 
 Future<Uint8List> reportPdf(UsageReport r) {
   final doc = pw.Document(title: 'Clocked report', author: 'Clocked');
@@ -147,6 +155,7 @@ Future<Uint8List> reportPdf(UsageReport r) {
 
   doc.addPage(
     pw.MultiPage(
+      maxPages: 100,
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(40),
       build: (context) => [
@@ -177,7 +186,7 @@ Future<Uint8List> reportPdf(UsageReport r) {
             },
             children: [
               tableRow(['App', 'Category', 'Time', 'Opens'], header: true),
-              for (final a in r.apps.take(60)) tableRow([a.name, a.category, fmtDuration(a.time), '${a.opens}']),
+              for (final a in r.apps) tableRow([pdfName(a), a.category, fmtDuration(a.time), '${a.opens}']),
             ],
           ),
         pw.SizedBox(height: 22),

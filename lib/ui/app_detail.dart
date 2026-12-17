@@ -48,6 +48,9 @@ class AppDetailScreen extends ConsumerWidget {
         ];
         final weekTotal = perDay.fold(Duration.zero, (a, b) => a + b);
         final monthTotal = totalOf(sessions);
+        // Count only the days Clocked has data for, so a fresh install does not show a seventh of the truth.
+        final tracked = ref.watch(lastDaysProvider(7)).valueOrNull?.trackedDays ?? 0;
+        final average = tracked == 0 ? Duration.zero : weekTotal ~/ tracked;
         final recent = sessions.reversed.take(20).toList();
         return ListView(
           padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xxl),
@@ -83,7 +86,7 @@ class AppDetailScreen extends ConsumerWidget {
               children: [
                 Expanded(child: BStatTile(label: 'Today', value: fmtDuration(todayTotal))),
                 const SizedBox(width: Gap.sm),
-                Expanded(child: BStatTile(label: 'Average', value: fmtDuration(weekTotal ~/ 7), hint: 'a day, last 7 days')),
+                Expanded(child: BStatTile(label: 'Average', value: fmtDuration(average), hint: tracked >= 7 ? 'a day, last 7 days' : 'a day, $tracked ${tracked == 1 ? 'day' : 'days'} so far')),
                 const SizedBox(width: Gap.sm),
                 Expanded(child: BStatTile(label: '30 days', value: fmtDuration(monthTotal))),
               ],

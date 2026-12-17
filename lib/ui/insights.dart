@@ -23,7 +23,15 @@ class InsightsScreen extends ConsumerStatefulWidget {
 class _InsightsScreenState extends ConsumerState<InsightsScreen> {
   _View _view = _View.overview;
   int _days = 7;
-  DateTime _day = startOfDay(DateTime.now());
+
+  /// The day shown in the timeline; null follows today, also when midnight passes while the app is open.
+  DateTime? _picked;
+  DateTime get _day => _picked ?? startOfDay(DateTime.now());
+
+  void _move(int days) {
+    final next = addDays(_day, days);
+    setState(() => _picked = next.isBefore(startOfDay(DateTime.now())) ? next : null);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -163,7 +171,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                   BListRow(
                     icon: Icons.self_improvement_rounded,
                     title: '$focusDone focus ${focusDone == 1 ? 'session' : 'sessions'} completed',
-                    subtitle: range.focus.isEmpty ? 'None in this period' : '${fmtDuration(focusTime)} in ${range.focus.length} sessions',
+                    subtitle: range.focus.isEmpty ? 'None in this period' : '${fmtDuration(focusTime)} in ${range.focus.length} ${range.focus.length == 1 ? 'session' : 'sessions'}',
                   ),
                   BListRow(
                     icon: Icons.ios_share_rounded,
@@ -198,6 +206,8 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     final apps = ref.watch(appInfosProvider).valueOrNull ?? const {};
     final today = startOfDay(DateTime.now());
     final isToday = !_day.isBefore(today);
+    final first = ref.watch(lastDaysProvider(7)).valueOrNull?.firstDay;
+    final atStart = first != null && !_day.isAfter(first);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -208,7 +218,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
               IconButton(
                 tooltip: 'Previous day',
                 icon: const Icon(Icons.chevron_left_rounded),
-                onPressed: () => setState(() => _day = addDays(_day, -1)),
+                onPressed: atStart ? null : () => _move(-1),
               ),
               Expanded(
                 child: Column(
@@ -221,7 +231,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
               IconButton(
                 tooltip: 'Next day',
                 icon: const Icon(Icons.chevron_right_rounded),
-                onPressed: isToday ? null : () => setState(() => _day = addDays(_day, 1)),
+                onPressed: isToday ? null : () => _move(1),
               ),
             ],
           ),
@@ -238,7 +248,8 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(Gap.xs, 0, Gap.xs, Gap.sm),
                 child: Text(
-                  '${day.sessions.length} sessions · ${fmtDuration(day.total)}',
+                  '${day.sessions.length} ${day.sessions.length == 1 ? 'session' : 'sessions'} · ${fmtDuration(day.total)}'
+                  '${day.sessions.length > sessions.length ? ' · showing the latest ${sessions.length}' : ''}',
                   style: BasaltType.caption.copyWith(color: p.textMuted),
                 ),
               ),

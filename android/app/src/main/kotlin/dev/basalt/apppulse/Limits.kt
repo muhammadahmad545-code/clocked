@@ -160,7 +160,8 @@ object LimitChecker {
             val limitMs = minutes * 60_000L
             val remaining = limitMs - used
             val inFront = front == l.pkg
-            val notifyId = 1000 + (l.pkg.hashCode() and 0xffff)
+            // Far above the fixed ids (2001, 2010, 4001), so a reminder never replaces the focus timer or the watcher.
+            val notifyId = 0x1000000 + (l.pkg.hashCode() and 0xffffff)
             // Markers carry the limit, so raising or lowering a limit today notifies again at the new one.
             val mark = "$day:$minutes"
             if (remaining <= 0) {

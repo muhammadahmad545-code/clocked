@@ -166,7 +166,7 @@ class HourlyChart extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                for (final label in const ['12 AM', '6 AM', '12 PM', '6 PM', '12 AM'])
+                for (final label in use24HourClock ? const ['00', '06', '12', '18', '24'] : const ['12 AM', '6 AM', '12 PM', '6 PM', '12 AM'])
                   Text(label, style: BasaltType.caption.copyWith(color: p.textFaint, fontSize: 11)),
               ],
             ),
@@ -181,6 +181,7 @@ class HourlyChart extends StatelessWidget {
 String opensLabel(int n) => n == 1 ? '1 open' : '$n opens';
 
 String _hourLabel(int h) {
+  if (use24HourClock) return '${h.toString().padLeft(2, '0')}:00';
   final suffix = h < 12 ? 'AM' : 'PM';
   final v = h % 12 == 0 ? 12 : h % 12;
   return '$v $suffix';

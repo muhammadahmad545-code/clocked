@@ -2,6 +2,7 @@ import 'package:basalt/basalt.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/format.dart';
 import 'state.dart';
 import 'ui/shell.dart';
 
@@ -26,7 +27,10 @@ class ClockedApp extends ConsumerWidget {
           theme: basaltTheme(Brightness.light, accent, appearance: a, reduceMotion: reduce),
           darkTheme: basaltTheme(Brightness.dark, accent, appearance: a, reduceMotion: reduce),
           themeMode: mode,
-          builder: look?.wrap,
+          builder: (context, child) {
+            use24HourClock = MediaQuery.alwaysUse24HourFormatOf(context);
+            return look?.wrap(context, child) ?? child ?? const SizedBox.shrink();
+          },
           home: const _Root(),
         );
       },

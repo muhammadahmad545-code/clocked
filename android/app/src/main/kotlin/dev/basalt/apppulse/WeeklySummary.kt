@@ -24,7 +24,11 @@ object WeeklySummary {
     /** Stores the setting and weekly totals from the app's history (Monday key -> ms), then (re)schedules. */
     fun configure(ctx: Context, enabled: Boolean, weeksJson: String?) {
         val edit = prefs(ctx).edit().putBoolean("enabled", enabled)
-        if (weeksJson != null) edit.putString("weeks", weeksJson)
+        if (weeksJson != null) {
+            edit.putString("weeks", weeksJson)
+            // No past weeks in the app's history: it was cleared, so forget the totals kept here as well.
+            if (weeksJson == "{}") prefs(ctx).all.keys.filter { it.startsWith("native_") }.forEach { edit.remove(it) }
+        }
         edit.apply()
         schedule(ctx)
     }
@@ -153,8 +157,10 @@ class WeeklySummaryReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     WeeklySummary.ACTION -> WeeklySummary.runScheduled(ctx)
                     else -> {
-                        // Boot or app update: alarms are gone, so set them again.
+                        // Boot or app update: alarms are gone. Clock or time zone change: they point at the
+                        // wrong local time. Either way, set them again.
                         WeeklySummary.schedule(ctx)
+                        Focus.restore(ctx)
                         LimitScheduler.schedule(ctx)
                     }
                 }

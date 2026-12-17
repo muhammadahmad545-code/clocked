@@ -315,7 +315,7 @@ abstract final class ClockedBackup {
       throw const BackupFormatException('This backup was made by a newer Clocked. Update the app, then try again.');
     }
     final rounds = _int(raw['iterations']);
-    if (rounds == null || rounds < 1 || rounds > 10000000) throw const BackupFormatException('This backup file is damaged.');
+    if (rounds == null || rounds < 1 || rounds > 2000000) throw const BackupFormatException('This backup file is damaged.');
     final List<int> salt, nonce, data, mac;
     try {
       salt = base64Decode(raw['salt'] as String);

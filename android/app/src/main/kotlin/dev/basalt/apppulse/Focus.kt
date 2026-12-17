@@ -1,7 +1,12 @@
 package dev.basalt.apppulse
 
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.service.quicksettings.TileService
@@ -13,7 +18,6 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.TimeUnit
 
@@ -50,7 +54,7 @@ object Focus {
             .putLong("end", endAt)
             .putInt("minutes", minutes)
             .apply()
-        val until = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(endAt))
+        val until = android.text.format.DateFormat.getTimeFormat(ctx).format(Date(endAt))
         val ongoing = Notifier.builder(ctx, Notifier.FOCUS_ONGOING, "Focus session", "$minutes min, until $until")
             .setOngoing(true)
             .setAutoCancel(false)
@@ -62,6 +66,8 @@ object Focus {
             .setChronometerCountDown(true)
         Notifier.cancel(ctx, Notifier.FOCUS_DONE_ID)
         Notifier.post(ctx, Notifier.FOCUS_ONGOING_ID, ongoing)
+        FocusAlarm.set(ctx, endAt)
+        // Fallback in case Android drops the alarm. On its own it can be many minutes late on a sleeping phone.
         val delay = (endAt - System.currentTimeMillis()).coerceAtLeast(0L)
         val request = OneTimeWorkRequest.Builder(FocusEndWorker::class.java)
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
@@ -97,8 +103,29 @@ object Focus {
         }
         edit.apply()
         Notifier.cancel(ctx, Notifier.FOCUS_ONGOING_ID)
+        FocusAlarm.cancel(ctx)
         WorkManager.getInstance(ctx).cancelUniqueWork(WORK)
         changed(ctx)
+    }
+
+    /** Completes the running session once its time is up. The alarm and the fallback worker both call it. */
+    @Synchronized
+    fun finishIfDue(ctx: Context) {
+        val current = active(ctx) ?: return
+        if (current.end > System.currentTimeMillis() + 2_000L) return
+        stop(ctx, current.end, fromApp = false, completed = true)
+        Notifier.post(
+            ctx,
+            Notifier.FOCUS_DONE_ID,
+            Notifier.builder(ctx, Notifier.FOCUS, "Focus session complete", "Nice work. Open Clocked to see how it went."),
+        )
+    }
+
+    /** After a restart, an update or a clock change: the countdown and the alarm are gone, so set them again. */
+    @Synchronized
+    fun restore(ctx: Context) {
+        val current = active(ctx) ?: return
+        if (current.end <= System.currentTimeMillis()) finishIfDue(ctx) else start(ctx, current.start, current.end, current.minutes)
     }
 
     private fun pendingArray(ctx: Context): JSONArray =
@@ -151,19 +178,36 @@ object Focus {
 
 class FocusEndWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
     override fun doWork(): Result {
-        val ctx = applicationContext
-        Notifier.post(
-            ctx,
-            Notifier.FOCUS_DONE_ID,
-            Notifier.builder(ctx, Notifier.FOCUS, "Focus session complete", "Nice work. Open Clocked to see how it went."),
-        )
-        val active = Focus.active(ctx)
-        if (active != null) {
-            // Cancels this worker's unique work too, which is harmless: the work is already done.
-            Focus.stop(ctx, active.end, fromApp = false, completed = true)
-        } else {
-            Notifier.cancel(ctx, Notifier.FOCUS_ONGOING_ID)
-        }
+        Focus.finishIfDue(applicationContext)
         return Result.success()
     }
+}
+
+/** Wakes the phone at the end of a session, so the "complete" notification comes at that minute. */
+private object FocusAlarm {
+    private fun intent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
+        ctx,
+        72,
+        Intent(ctx, FocusEndReceiver::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    fun set(ctx: Context, at: Long) {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+        try {
+            if (exact) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent(ctx))
+                return
+            }
+        } catch (_: SecurityException) {
+        }
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent(ctx))
+    }
+
+    fun cancel(ctx: Context) = (ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(intent(ctx))
+}
+
+class FocusEndReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = Focus.finishIfDue(context.applicationContext)
 }

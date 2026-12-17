@@ -4,6 +4,8 @@ name: Build
 on:
   push:
     branches: [main]
+    # Text, pictures and the screenshot job do not change the app. (Tag builds ignore this filter.)
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', 'scripts/screenshots.sh', '.github/workflows/screenshots.yml']
     tags: ['v*']
   pull_request:
 
@@ -30,8 +32,8 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      # Only when the app uses code generation (drift etc.):
-      # - run: dart run build_runner build --delete-conflicting-outputs
+      # SQLite for the database tests.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-dev
       - run: flutter analyze
       - run: flutter test
 
@@ -121,6 +123,8 @@ jobs:
     needs: apk
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
+    # Stop a stuck emulator instead of waiting 6 hours.
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

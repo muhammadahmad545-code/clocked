@@ -43,10 +43,23 @@ class _DurationDialog extends StatefulWidget {
 class _DurationDialogState extends State<_DurationDialog> {
   late final _hours = TextEditingController(text: '${widget.initial ~/ 60}');
   late final _minutes = TextEditingController(text: '${widget.initial % 60}');
+  late final _hoursFocus = _selectAllOnFocus(_hours);
+  late final _minutesFocus = _selectAllOnFocus(_minutes);
   String? _error;
+
+  /// Typing replaces the old number. The fields hold two digits, so without this a full field ignores typing.
+  FocusNode _selectAllOnFocus(TextEditingController c) {
+    final node = FocusNode();
+    node.addListener(() {
+      if (node.hasFocus) c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length);
+    });
+    return node;
+  }
 
   @override
   void dispose() {
+    _hoursFocus.dispose();
+    _minutesFocus.dispose();
     _hours.dispose();
     _minutes.dispose();
     super.dispose();
@@ -61,9 +74,10 @@ class _DurationDialogState extends State<_DurationDialog> {
     Navigator.pop(context, v);
   }
 
-  Widget _field(TextEditingController c, String label, {bool autofocus = false}) => Expanded(
+  Widget _field(TextEditingController c, FocusNode focus, String label, {bool autofocus = false}) => Expanded(
         child: TextField(
           controller: c,
+          focusNode: focus,
           autofocus: autofocus,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
@@ -87,9 +101,9 @@ class _DurationDialogState extends State<_DurationDialog> {
         children: [
           Row(
             children: [
-              _field(_hours, 'Hours'),
+              _field(_hours, _hoursFocus, 'Hours'),
               const SizedBox(width: Gap.md),
-              _field(_minutes, 'Minutes', autofocus: true),
+              _field(_minutes, _minutesFocus, 'Minutes', autofocus: true),
             ],
           ),
           if (_error != null) ...[

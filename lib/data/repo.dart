@@ -71,11 +71,15 @@ class RangeUsage {
   late final List<MapEntry<String, Duration>> totals = totalsByPackage(sessions);
   late final Duration total = totalOf(sessions);
 
-  /// Days in the range that Clocked has data for (not in the future, not before the first record).
+  /// Days in the range that Clocked has data for. Days it missed (before it was installed, or when it was
+  /// not opened for longer than Android keeps its records) do not pull averages down.
   int get trackedDays {
     final today = startOfDay(DateTime.now());
-    final first = firstDay;
-    return days.where((d) => !d.isAfter(today) && (first == null || !d.isBefore(first))).length;
+    return days.where((d) {
+      if (d.isAfter(today)) return false;
+      final key = dayKey(d);
+      return (perDay[key] ?? Duration.zero) > Duration.zero || (unlocks[key] ?? 0) > 0;
+    }).length;
   }
 
   Duration get dailyAverage {
@@ -141,9 +145,9 @@ class UsageRepo {
     if (from.isAfter(today)) from = today;
 
     final events = await native.events(from.subtract(lookback), now);
-    if (rebuild && events.isNotEmpty) {
+    final first = events.isEmpty ? null : events.map((e) => e.time).reduce((a, b) => a.isBefore(b) ? a : b);
+    if (rebuild && first != null) {
       // Only rebuild whole days Android still has events for; older days keep their stored history.
-      final first = events.map((e) => e.time).reduce((a, b) => a.isBefore(b) ? a : b);
       final covered = first.isAfter(from.subtract(lookback)) ? nextDay(startOfDay(first)) : from;
       if (covered.isAfter(from)) from = covered.isAfter(today) ? today : covered;
     }
@@ -151,7 +155,7 @@ class UsageRepo {
       final sessions = splitByDay(
         clipSessions(reconstructSessions(events, now: now, excluded: await excluded()), from, now),
       );
-      await db.replaceSessionsFrom(from, sessions, unlocksByDay(events, from: from));
+      await db.replaceSessionsFrom(from, sessions, unlocksByDay(events, from: from), recordsFrom: first);
       await _refreshApps({for (final s in sessions) s.package});
       // Everything before today is complete now; later syncs only rebuild today.
       prefs.syncFrom = today;
@@ -493,5 +497,7 @@ class UsageRepo {
     await db.clearHistory();
     // Today is read straight from Android again on the next sync; older days are gone.
     prefs.syncFrom = startOfDay(DateTime.now());
+    // The Monday summary keeps its own copy of past weekly totals; clear those too.
+    await pushWeekly();
   }
 }

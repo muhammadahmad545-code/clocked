@@ -87,7 +87,7 @@ object Downtime {
             p.edit().putLong("told_$pkg", now).apply()
             Notifier.post(
                 ctx,
-                3000 + (pkg.hashCode() and 0xffff),
+                0x2000000 + (pkg.hashCode() and 0xffffff),
                 Notifier.builder(
                     ctx,
                     Notifier.DOWNTIME,
